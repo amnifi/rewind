@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readSiteSettings } from "@/lib/site-settings";
+import { policyRedirect, readSiteSettings } from "@/lib/site-settings";
 
 test("nothing is added unless the install sets it", () => {
   assert.deepEqual(readSiteSettings({ TERMS_URL: "", ANALYTICS_SITE: "x" }), {
@@ -35,4 +35,11 @@ test("only web addresses are used", () => {
     }),
     { termsUrl: null, privacyUrl: null, analytics: null },
   );
+});
+
+test("/terms and /privacy go to the pages the install sets", () => {
+  const set = readSiteSettings({ TERMS_URL: "https://a.example/terms" });
+  assert.equal(policyRedirect("/terms", set), "https://a.example/terms");
+  assert.equal(policyRedirect("/privacy", set), null);
+  assert.equal(policyRedirect("/terms/more", set), null);
 });
