@@ -22,7 +22,7 @@
     "worker": "tsx --env-file-if-exists=.env.local src/worker.ts",
     "worker:dev": "tsx watch --env-file-if-exists=.env.local src/worker.ts",
     "lint": "biome check",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test": "node --import tsx --test \"src/**/*.test.ts\" \"scripts/**/*.test.ts\"",
     "format": "biome format --write"
   },
   "dependencies": {
