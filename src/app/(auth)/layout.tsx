@@ -5,10 +5,11 @@ import {
   SparklesIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { AuthHero } from "@/components/auth/auth-hero";
+import { PolicyLinks } from "@/components/auth/policy-links";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { PRIVACY_URL, TERMS_URL } from "@/lib/policies";
 import { cn } from "@/lib/utils";
 
 const places: { label: string; icon: LucideIcon; className: string }[] = [
@@ -71,26 +72,9 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
           <span className="font-bold text-foreground">Open source</span>
           <span aria-hidden="true" className="size-1 rounded-full bg-lime" />
           <span>Revisions on a schedule that fits you</span>
-          {(TERMS_URL || PRIVACY_URL) && (
-            <nav aria-label="Policies" className="ms-auto flex gap-3">
-              {TERMS_URL && (
-                <a
-                  href={TERMS_URL}
-                  className="underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  Terms
-                </a>
-              )}
-              {PRIVACY_URL && (
-                <a
-                  href={PRIVACY_URL}
-                  className="underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  Privacy
-                </a>
-              )}
-            </nav>
-          )}
+          <Suspense>
+            <PolicyLinks />
+          </Suspense>
         </footer>
       </div>
 

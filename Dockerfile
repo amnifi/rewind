@@ -24,17 +24,9 @@ FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# NEXT_PUBLIC_* values are inlined into the bundle by `next build`, so they are
-# build arguments. Changing one needs a rebuild.
-ARG NEXT_PUBLIC_TERMS_URL
-ARG NEXT_PUBLIC_PRIVACY_URL
-ARG NEXT_PUBLIC_ANALYTICS_SRC
-ARG NEXT_PUBLIC_ANALYTICS_SITE
-ENV NEXT_PUBLIC_TERMS_URL=${NEXT_PUBLIC_TERMS_URL} \
-    NEXT_PUBLIC_PRIVACY_URL=${NEXT_PUBLIC_PRIVACY_URL} \
-    NEXT_PUBLIC_ANALYTICS_SRC=${NEXT_PUBLIC_ANALYTICS_SRC} \
-    NEXT_PUBLIC_ANALYTICS_SITE=${NEXT_PUBLIC_ANALYTICS_SITE}
-
+# No settings go in here: the image reads them when it starts, so the same one
+# works on any domain.
+#
 # better-auth refuses to initialise in production without a secret. The build
 # never serves, so a throwaway value scoped to this RUN is enough; the real one
 # comes from .env at runtime.
