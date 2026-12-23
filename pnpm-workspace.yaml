@@ -1,0 +1,27 @@
+allowBuilds:
+  '@swc/core': false
+  esbuild: false
+  msgpackr-extract: false
+  sharp: false
+  unrs-resolver: false
+overrides:
+  # Patched versions the packages that depend on these don't ask for yet.
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0
+  'cross-spawn@<7.1.1': ^7.1.1
+  'es-toolkit@<1.53.1': ^1.53.1
+  'fast-uri@<3.1.9': ^3.1.9
+  'hast-util-raw>parse5': ^8.1.1
+  'mermaid>dompurify': ^3.5.0
+  'mermaid>katex': ^0.18.2
+  'postcss-selector-parser@<7.1.8': ^7.1.8
+  'semver@<6.3.2': ^6.3.2
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
+  'systeminformation@<5.33.16': ^5.33.16
+  # @streamdown/mermaid still declares mermaid ^11; it only calls
+  # initialize() and render(), which mermaid 12 keeps.
+  '@streamdown/mermaid>mermaid': 12.4.1
+peerDependencyRules:
+  allowedVersions:
+    # @bull-board/hono declares hono ^4; its adapter uses only APIs hono 5
+    # keeps (routing, c.req, c.json/text/html, serveStatic).
+    '@bull-board/hono>hono': '5'

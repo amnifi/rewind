@@ -1,0 +1,51 @@
+name: rewind-dev
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rewind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rewind}
+      POSTGRES_DB: ${POSTGRES_DB:-rewind}
+    ports:
+      - "${POSTGRES_PORT:-5436}:5432"
+    volumes:
+      # Postgres 18+ images store data under /var/lib/postgresql/<major>/
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Job queue for backups (BullMQ). Run the worker with `pnpm worker`.
+  dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2
+    restart: unless-stopped
+    # BullMQ's scripts touch several keys: emulated cluster mode with
+    # hashtag locking keeps each queue (prefix "{rewind}") on one lock.
+    command:
+      - --cluster_mode=emulated
+      - --lock_on_hashtags
+      # Dragonfly wants 256MB per thread; two threads are plenty here.
+      - --proactor_threads=2
+      - --maxmemory=512mb
+      - --dir=/data
+      - --snapshot_cron=*/5 * * * *
+    ulimits:
+      memlock: -1
+    ports:
+      - "${DRAGONFLY_PORT:-6381}:6379"
+    volumes:
+      - dragonfly_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  dragonfly_data:

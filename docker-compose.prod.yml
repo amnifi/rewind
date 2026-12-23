@@ -1,0 +1,171 @@
+# Production stack. Copy .env.production.example to .env, fill it in, then:
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# The app listens on 127.0.0.1:3000 (WEB_PORT) and the database console on
+# 127.0.0.1:4983 (DB_CONSOLE_PORT). Put a reverse proxy with HTTPS in front of
+# the app; reach the console through an SSH tunnel, or not at all.
+
+# The app and the worker connect as rewind_app, which can read and write rows
+# and nothing more (src/db/create-app-role.ts). Only migrations use the
+# superuser. .env holds every secret of the stack and each app container loads
+# it, so the ones these two have no use for are blanked here.
+x-env: &env
+  DATABASE_URL: postgres://rewind_app:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}@rewind-postgres:5432/rewind
+  REDIS_URL: redis://:${DRAGONFLY_PASSWORD:?set DRAGONFLY_PASSWORD}@rewind-dragonfly:6379
+  POSTGRES_PASSWORD: ""
+  POSTGRES_APP_PASSWORD: ""
+  DRAGONFLY_PASSWORD: ""
+  DRIZZLE_GATEWAY_MASTERPASS: ""
+  ADMIN_PASSWORD: ""
+
+x-superuser-url: &superuser-url postgres://${POSTGRES_USER:?set POSTGRES_USER}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@rewind-postgres:5432/rewind
+
+# One image, built from this repository, for every app service below. The
+# NEXT_PUBLIC_* values are compiled in: changing one needs a rebuild.
+x-app: &app
+  image: rewind:local
+  build:
+    context: .
+    args:
+      NEXT_PUBLIC_TERMS_URL: ${NEXT_PUBLIC_TERMS_URL:-}
+      NEXT_PUBLIC_PRIVACY_URL: ${NEXT_PUBLIC_PRIVACY_URL:-}
+      NEXT_PUBLIC_ANALYTICS_SRC: ${NEXT_PUBLIC_ANALYTICS_SRC:-}
+      NEXT_PUBLIC_ANALYTICS_SITE: ${NEXT_PUBLIC_ANALYTICS_SITE:-}
+  env_file: .env
+  restart: unless-stopped
+  init: true
+
+services:
+  rewind-postgres:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: rewind
+    # Not published: use rewind-drizzle-gateway as the console. To reach it from
+    # an external client, uncomment, and keep POSTGRES_PASSWORD long and random
+    # since it is then the only guard.
+    # ports:
+    #   - "5436:5432"
+    volumes:
+      # Postgres 18+ images store data under /var/lib/postgresql/<major>/
+      - rewind-pg_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d rewind"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Applies drizzle/ migrations on every deploy, then creates the admin from
+  # ADMIN_* if it doesn't exist yet, then exits.
+  rewind-migrate:
+    <<: *app
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - ./node_modules/.bin/drizzle-kit migrate && ./node_modules/.bin/tsx src/db/seed.ts
+    environment:
+      DATABASE_URL: *superuser-url
+    depends_on:
+      rewind-postgres:
+        condition: service_healthy
+
+  # Creates rewind_app, or gives an existing one the password now in .env and
+  # access to any new table, then exits. The app and the worker start only
+  # after it succeeds.
+  rewind-app-role:
+    <<: *app
+    restart: "no"
+    command: ["./node_modules/.bin/tsx", "src/db/create-app-role.ts"]
+    environment:
+      DATABASE_URL: *superuser-url
+      APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+    depends_on:
+      rewind-migrate:
+        condition: service_completed_successfully
+
+  rewind-web:
+    <<: *app
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+    command: ["./node_modules/.bin/next", "start"]
+    environment: *env
+    depends_on:
+      rewind-app-role:
+        condition: service_completed_successfully
+      rewind-dragonfly:
+        condition: service_healthy
+
+  # Job queue (BullMQ) for Google Drive backups. Not published: only the web
+  # app and the worker reach it, on the default network. Admins watch the
+  # queue in the app at /api/admin/queues (Bull Board).
+  rewind-dragonfly:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.0.2
+    restart: unless-stopped
+    # BullMQ's scripts touch several keys: emulated cluster mode with
+    # hashtag locking keeps each queue (prefix "{rewind}") on one lock.
+    # Dragonfly wants 256MB per thread. Snapshots every 5 minutes keep
+    # queued jobs across restarts; schedules are rebuilt from the database
+    # whenever the worker starts anyway.
+    command:
+      - --cluster_mode=emulated
+      - --lock_on_hashtags
+      - --proactor_threads=2
+      - --maxmemory=512mb
+      - --dir=/data
+      - --snapshot_cron=*/5 * * * *
+    ulimits:
+      memlock: -1
+    volumes:
+      - rewind-dragonfly_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$DFLY_requirepass\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    environment:
+      # Dragonfly reads any flag from DFLY_<flag>.
+      DFLY_requirepass: ${DRAGONFLY_PASSWORD}
+
+  # Runs the backup queue's jobs (scheduled and on-demand backups, restores).
+  # Same image as the app; scale it with more replicas if backups queue up.
+  rewind-worker:
+    <<: *app
+    command: ["./node_modules/.bin/tsx", "src/worker.ts"]
+    environment: *env
+    depends_on:
+      rewind-app-role:
+        condition: service_completed_successfully
+      rewind-dragonfly:
+        condition: service_healthy
+
+  # Drizzle Gateway: a browser database console, with the database added as a
+  # connection at startup (DATABASE_URL_{name}). Its own MASTERPASS is the
+  # login.
+  rewind-drizzle-gateway:
+    # Pinned: it holds the database's superuser password, so a new release
+    # comes in only when someone changes this line.
+    image: ghcr.io/drizzle-team/gateway:latest@sha256:3f09490584ad97cb5fa6d2a7335b405b8ac96e3b17a427830930f4ff70fe3993
+    ports:
+      - "127.0.0.1:${DB_CONSOLE_PORT:-4983}:4983"
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      PORT: "4983"
+      STORE_PATH: /app
+      MASTERPASS: ${DRIZZLE_GATEWAY_MASTERPASS:?set DRIZZLE_GATEWAY_MASTERPASS}
+      DATABASE_URL_rewind: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@rewind-postgres:5432/rewind
+    volumes:
+      # Required: the gateway keeps its sessions and settings here.
+      - rewind-drizzle_gateway_data:/app
+    depends_on:
+      rewind-postgres:
+        condition: service_healthy
+
+volumes:
+  rewind-pg_data:
+  rewind-drizzle_gateway_data:
+  rewind-dragonfly_data:

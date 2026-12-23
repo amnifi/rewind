@@ -1,0 +1,851 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@source "../../node_modules/streamdown/dist/*.js";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-scrollbar: var(--scrollbar);
+  --font-sans: var(--font-geist);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-geist);
+  --font-brand: var(--font-bricolage), var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-tip: var(--tip);
+  --color-brand-1: var(--brand-1);
+  --color-brand-2: var(--brand-2);
+  --color-brand-3: var(--brand-3);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-docs: var(--docs);
+  --color-tree-folder: var(--tree-folder);
+  --color-tree-file: var(--tree-file);
+  --color-table-accent: var(--table-accent);
+  --color-table-accent-soft: var(--table-accent-soft);
+  --color-table-hairline: var(--table-hairline);
+  --color-table-hover: var(--table-hover);
+  --color-table-spark: var(--table-spark);
+  --color-reminders: var(--reminders);
+  --color-cycle: var(--cycle);
+  --color-assistant: var(--assistant);
+  --color-paper: var(--paper);
+  --color-coral: var(--coral);
+  --color-lime: var(--lime);
+  --color-lime-foreground: var(--lime-foreground);
+  --color-mark: var(--mark);
+  --color-mark-glyph: var(--mark-glyph);
+  --color-mark-dot: var(--mark-dot);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.33);
+  --radius-2xl: calc(var(--radius) * 1.66);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.66);
+  /* Elevation: restrained and ink-tinted. Hierarchy comes from borders
+     and spacing first; shadows only lift things that float. */
+  --shadow-soft: 0 1px 2px 0 rgb(20 16 40 / 0.05);
+  --shadow-card:
+    0 1px 2px 0 rgb(20 16 40 / 0.04), 0 6px 20px -12px rgb(20 16 40 / 0.14);
+  --shadow-float:
+    0 1px 2px 0 rgb(20 16 40 / 0.06), 0 16px 40px -12px rgb(20 16 40 / 0.24);
+  --shadow-lift:
+    0 2px 4px 0 rgb(20 16 40 / 0.04), 0 22px 48px -18px rgb(109 74 255 / 0.4);
+  --shadow-glow: 0 8px 22px -8px
+    color-mix(in oklab, var(--primary) 60%, transparent);
+
+  /* Motion: one vocabulary for the whole app. `ease-out` for things
+     arriving, `ease-spring` for things that land with a little give,
+     `ease-snap` for state changes the user caused. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --animate-rise: rise var(--motion-slow) var(--ease-out) both;
+  --animate-pop: pop var(--motion-base) var(--ease-spring) both;
+  --animate-fade: fade var(--motion-base) var(--ease-out) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-draw: draw var(--motion-slow) var(--ease-out) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-wiggle: wiggle var(--motion-base) var(--ease-spring) both;
+  --animate-check: check var(--motion-base) var(--ease-spring) both;
+  --animate-burst: burst var(--motion-base) var(--ease-out) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes float {
+    50% {
+      transform: translateY(-4px);
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: var(--draw-length, 64);
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes wiggle {
+    30% {
+      transform: rotate(-8deg) scale(1.08);
+    }
+    60% {
+      transform: rotate(6deg);
+    }
+  }
+  @keyframes check {
+    from {
+      transform: scale(0.4);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.15);
+    }
+  }
+  @keyframes burst {
+    from {
+      transform: scale(0.6);
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(1.9);
+      opacity: 0;
+    }
+  }
+  @keyframes shimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+}
+
+:root {
+  color-scheme: light;
+  /* Durations: fast for presses and hovers, base for menus and toggles,
+     slow for sheets and page content arriving. */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  /* Desktop navigation rail; the context panel sits beside it. */
+  --rail-width: 0px;
+  /* Every base surface is pure white; hierarchy comes from ink, hairlines
+     and spacing. Colour is kept for controls, selection and status. */
+  --background: #ffffff;
+  --paper: #ffffff;
+  --foreground: #15121f;
+  /* Scrollbar thumbs mix this with transparency; see the base layer. */
+  --scrollbar: #000000;
+  --card: #ffffff;
+  --card-foreground: #15121f;
+  --popover: #ffffff;
+  --popover-foreground: #15121f;
+  /* Electric violet brand, coral and lime as supporting accents. */
+  --primary: #6d4aff;
+  --primary-foreground: #ffffff;
+  --coral: #ff6b5b;
+  --lime: #b5e61d;
+  --lime-foreground: #1c2600;
+  /* Amnifi logo: ink tile, ivory glyph, the product's dot. */
+  --mark: #15122e;
+  --mark-glyph: #faf8f3;
+  --mark-dot: #4da3ff;
+  /* State fills (hover, chips, selected rows, skeletons): never a page. */
+  --secondary: #f1edff;
+  --secondary-foreground: #3f26c9;
+  --muted: #f4f3f8;
+  --muted-foreground: #66627a;
+  --accent: #f1edff;
+  --accent-foreground: #4a2fe0;
+  --destructive: #e5383b;
+  --success: #12a150;
+  --warning: #d97706;
+  --info: #2f7fe0;
+  --tip: #0d9e94;
+  /* Section tints: only on a section's icon, badges and empty states, so
+     you always know where you are; controls stay brand violet. */
+  --docs: #2f7fe0;
+  /* Docs tree icons, after the VS Code explorer: blue-grey folders and
+     Markdown-blue files. Only on those icons. */
+  --tree-folder: #78909c;
+  --tree-file: #3d8bb0;
+  /* Editor tables: a restrained violet with a lime spark, on a white base. */
+  --highlight: #fff0bb;
+  /* Mermaid diagrams: fine lines, with green and amber for branch outcomes. */
+  --diagram-connector: #8f889f;
+  --diagram-outline: #bcaef2;
+  --diagram-yes: #157347;
+  --diagram-yes-soft: #edf8f1;
+  --diagram-no: #986013;
+  --diagram-no-soft: #fff5e7;
+  --diagram-soft: #f1edff;
+  --table-accent: #6542dc;
+  --table-accent-soft: #f1edff;
+  --table-hairline: #d7cdf9;
+  --table-hover: #faf8ff;
+  --table-spark: #a0c51c;
+  --reminders: #ef4b5c;
+  --cycle: #c7366f;
+  --assistant: #a63ee8;
+  --border: #eceaf3;
+  --input: #dcd9e7;
+  --ring: #6d4aff;
+  --brand-1: #6d4aff;
+  --brand-2: #9a6bff;
+  --brand-3: #ff6b5b;
+  --chart-1: #6d4aff;
+  --chart-2: #2f7fe0;
+  --chart-3: #12a150;
+  --chart-4: #f2a516;
+  --chart-5: #ff6b5b;
+  --radius: 0.75rem;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #2c2840;
+  --sidebar-primary: #6d4aff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1edff;
+  --sidebar-accent-foreground: #3f26c9;
+  --sidebar-border: #eceaf3;
+  --sidebar-ring: #6d4aff;
+}
+
+@media (min-width: 48rem) {
+  :root {
+    /* Plus the notch, on a phone held sideways. */
+    --rail-width: calc(4.75rem + env(safe-area-inset-left));
+  }
+
+  /* The Mac-style sidebar carries the sections while it is open, so the
+     icon rail steps aside; ⌘B hides the sidebar and brings the rail back. */
+  [data-slot="sidebar-wrapper"]:has(
+    [data-slot="sidebar"][data-state="expanded"]
+  ) {
+    /* Only the notch, on a phone held sideways. */
+    --rail-width: env(safe-area-inset-left, 0px);
+
+    & [data-slot="app-rail"] {
+      display: none;
+    }
+  }
+}
+
+.dark {
+  color-scheme: dark;
+  /* Pure black for every base surface; hairlines carry the structure. */
+  --background: #000000;
+  --paper: #000000;
+  --foreground: #f3f1fa;
+  --scrollbar: #ffffff;
+  --card: #000000;
+  --card-foreground: #f3f1fa;
+  --popover: #000000;
+  --popover-foreground: #f3f1fa;
+  --primary: #9b85ff;
+  --primary-foreground: #0e0826;
+  --coral: #ff8a7d;
+  --lime: #c6f03a;
+  --lime-foreground: #1c2600;
+  --mark: #2a2740;
+  --mark-glyph: #faf8f3;
+  --mark-dot: #4da3ff;
+  --secondary: #1b1533;
+  --secondary-foreground: #d4caff;
+  --muted: #15131d;
+  --muted-foreground: #a29eb6;
+  --accent: #1b1533;
+  --accent-foreground: #d4caff;
+  --destructive: #ff6b6e;
+  --success: #3fd182;
+  --warning: #ffb547;
+  --info: #6aaeff;
+  --tip: #3fd6c8;
+  --docs: #6aaeff;
+  --tree-folder: #90a4ae;
+  --tree-file: #519aba;
+  --highlight: #4d3900;
+  --diagram-connector: #9d95b2;
+  --diagram-outline: #6a53a8;
+  --diagram-yes: #75d5a0;
+  --diagram-yes-soft: #10251b;
+  --diagram-no: #edbd76;
+  --diagram-no-soft: #2b2010;
+  --diagram-soft: #21173b;
+  --table-accent: #b9a5ff;
+  --table-accent-soft: #21173b;
+  --table-hairline: #4a376d;
+  --table-hover: #100b19;
+  --table-spark: #c5ed58;
+  --reminders: #ff7a86;
+  --cycle: #f27aa8;
+  --assistant: #d07bff;
+  /* Code blocks: VS Code Dark 2026 in both themes (the block carries `.dark`). */
+  --code-base: #121314;
+  --code-header: #191a1b;
+  --code-border: #2a2b2c;
+  --code-foreground: #e2e4e6;
+  --code-muted: #92999e;
+  --border: #25222f;
+  --input: #34303f;
+  --ring: #9b85ff;
+  --brand-1: #9b85ff;
+  --brand-2: #c19bff;
+  --brand-3: #ff8a7d;
+  --chart-1: #9b85ff;
+  --chart-2: #6aaeff;
+  --chart-3: #3fd182;
+  --chart-4: #ffc14d;
+  --chart-5: #ff8a7d;
+  --sidebar: #000000;
+  --sidebar-foreground: #d9d5e8;
+  --sidebar-primary: #9b85ff;
+  --sidebar-primary-foreground: #0e0826;
+  --sidebar-accent: #1b1533;
+  --sidebar-accent-foreground: #e6e0ff;
+  --sidebar-border: #25222f;
+  --sidebar-ring: #9b85ff;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+    text-rendering: optimizeLegibility;
+    /* Presses have their own feedback (hover, `pressable`, focus rings). */
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* No rubber band with a mouse or trackpad; touch keeps pull-to-refresh. */
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+  /* No wait for a second tap. */
+  :is(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    label,
+    summary,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="menuitem"],
+    [role="option"]
+  ) {
+    touch-action: manipulation;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading tracking-tight text-balance;
+  }
+  h1 {
+    letter-spacing: -0.03em;
+  }
+  /* Copy wraps without orphans and titles wrap evenly, wherever they are
+     written. */
+  :is(p, dd, figcaption, [data-slot$="-description"]) {
+    @apply text-pretty;
+  }
+  :is(h4, h5, h6, [data-slot$="-title"]) {
+    @apply text-balance;
+  }
+  /* Figures line up and don't jitter as they change. */
+  :is(time, table, kbd, [role="timer"], [data-slot="badge"]) {
+    @apply tabular-nums;
+  }
+  /* Times, dates and shortcuts read in Geist Mono, like every other number. */
+  :is(time, kbd, [role="timer"]) {
+    @apply font-mono;
+  }
+  ::selection {
+    @apply bg-primary/20;
+  }
+  /* Token-coloured scrollbars everywhere: a 14px track, filled edge to edge
+     by a square, see-through black (white in dark) thumb. */
+  * {
+    --scrollbar-thumb: color-mix(in oklab, var(--scrollbar) 20%, transparent);
+  }
+  *:hover {
+    --scrollbar-thumb: color-mix(in oklab, var(--scrollbar) 30%, transparent);
+  }
+  /* Chrome, Edge and Safari size it here; the standard properties would
+     switch these off, so they're left to Firefox below. */
+  ::-webkit-scrollbar {
+    width: 14px;
+    height: 14px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    min-height: 40px;
+    min-width: 40px;
+    border-radius: 0;
+    background: var(--scrollbar-thumb);
+  }
+  ::-webkit-scrollbar-thumb:active {
+    background: color-mix(in oklab, var(--scrollbar) 45%, transparent);
+  }
+  /* Firefox only offers thin or its regular width; take the regular one. */
+  @supports (-moz-appearance: none) {
+    * {
+      scrollbar-width: auto;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+  }
+  /* Tailwind v4 resets buttons to cursor: default; restore the pointer. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  [role="checkbox"]:not([aria-disabled="true"]),
+  [role="radio"]:not([aria-disabled="true"]),
+  [role="combobox"]:not(input),
+  summary,
+  label[for],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Reduced motion: keep state changes, drop the travel. Transitions still
+   happen (so focus and colour changes read) but finish at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    /* biome-ignore lint/complexity/noImportantStyles: user preference wins */
+    animation-duration: 1ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: user preference wins */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: user preference wins */
+    transition-duration: 1ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: user preference wins */
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Page changes inside the app: the old page steps back quickly, the new one
+   rises into place. Short enough never to hold up a tap. */
+::view-transition-old(.page) {
+  animation: var(--motion-fast) var(--ease-out) both vt-out;
+}
+::view-transition-new(.page) {
+  animation: var(--motion-slow) var(--ease-out) var(--motion-fast) both vt-in;
+}
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Press feedback for tappable surfaces: a small give under the finger. */
+@utility pressable {
+  transition-property: transform, background-color, color, box-shadow, opacity;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-snap);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+}
+
+/* Skeleton shimmer: a soft band sweeping across muted blocks. The band is a
+   layer that slides, so only a transform animates; `contain` clips it to the
+   block and its corners without changing the block's own position. */
+@utility skeleton-sweep {
+  contain: paint;
+  background-color: var(--muted);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--muted), var(--background) 55%),
+      transparent
+    );
+    animation: var(--animate-shimmer);
+  }
+}
+
+/* Section tint: `--hue` set by `hue-reminders` etc. drives tinted tiles,
+   active tabs and empty-state washes from one variable. */
+@utility hue-reminders {
+  --hue: var(--reminders);
+}
+@utility hue-cycle {
+  --hue: var(--cycle);
+}
+@utility hue-assistant {
+  --hue: var(--assistant);
+}
+@utility hue-primary {
+  --hue: var(--primary);
+}
+@utility hue-muted {
+  --hue: var(--muted-foreground);
+}
+@utility text-hue {
+  color: var(--hue, var(--primary));
+}
+@utility bg-hue-soft {
+  background-color: color-mix(
+    in oklab,
+    var(--hue, var(--primary)) 13%,
+    transparent
+  );
+}
+@utility border-hue {
+  border-color: var(--hue, var(--primary));
+}
+/* Duotone icons: the active icon's shapes take a soft fill of its hue. */
+@utility fill-hue-soft {
+  fill: color-mix(in oklab, var(--hue, var(--primary)) 22%, transparent);
+}
+@utility bg-hue {
+  background-color: var(--hue, var(--primary));
+}
+@utility ring-hue {
+  --tw-ring-color: color-mix(
+    in oklab,
+    var(--hue, var(--primary)) 28%,
+    transparent
+  );
+}
+
+/* Edge-pinned chrome (phone header, tab dock): the solid page colour, so
+   bars read as the same surface with a hairline, never a tint. */
+@utility glass {
+  background-color: var(--background);
+}
+
+/* Spot illustrations (`Illustration`): paper cards, ink lines and one hue. */
+@layer components {
+  .illo .wash {
+    fill: color-mix(in oklab, var(--hue) 9%, transparent);
+  }
+  .illo .paper {
+    fill: var(--card);
+    stroke: color-mix(in oklab, var(--foreground) 14%, transparent);
+    stroke-width: 1.5;
+  }
+  .illo .paper-flat {
+    fill: var(--card);
+  }
+  .illo .ink {
+    fill: color-mix(in oklab, var(--foreground) 12%, transparent);
+  }
+  .illo .ink-solid {
+    fill: color-mix(in oklab, var(--foreground) 55%, transparent);
+  }
+  .illo .hue {
+    fill: var(--hue);
+  }
+  /* The brand's lime spark, shared by every scene. */
+  .illo .spark {
+    fill: var(--lime);
+    stroke: color-mix(in oklab, var(--lime-foreground) 35%, transparent);
+    stroke-width: 1;
+  }
+  .illo .hue-soft-fill {
+    fill: color-mix(in oklab, var(--hue) 16%, var(--card));
+  }
+  .illo :is(.stroke-hue, .stroke-paper) {
+    fill: none;
+    stroke: var(--hue);
+    stroke-width: 4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .illo .stroke-paper {
+    stroke: var(--card);
+  }
+  .illo .draw {
+    stroke-dasharray: 64;
+    animation: var(--animate-draw);
+    animation-delay: 200ms;
+  }
+  .illo :is(.float, .float-slow) {
+    transform-box: fill-box;
+    animation: var(--animate-float);
+  }
+  .illo .float-slow {
+    animation-duration: 4s;
+    animation-delay: -1.5s;
+  }
+}
+
+/* Card surface: fill, hairline border, soft layered shadow. */
+@utility surface {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+/* Clears the floating phone tab bar, the Create button beside it and the
+   iOS home bar. */
+@utility pb-safe-nav {
+  padding-bottom: calc(--spacing(26) + env(safe-area-inset-bottom));
+}
+
+/* Numbers in Geist Mono: times, dates, counts, day numbers and badges.
+   Words stay in Geist. */
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* The bars that float over content (phone top bar, tab bar): translucent
+   base colour with a blur, the one place blur is used. */
+@utility bar-glass {
+  background-color: color-mix(in oklab, var(--background) 80%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Callout colours, used by the assistant's replies. */
+@layer components {
+  /* Obsidian-style callouts; `--callout` is the type's colour token. */
+  [data-callout-tone] {
+    --callout: var(--info);
+  }
+  [data-callout-tone="tip"] {
+    --callout: var(--tip);
+  }
+  [data-callout-tone="success"] {
+    --callout: var(--success);
+  }
+  [data-callout-tone="warning"] {
+    --callout: var(--warning);
+  }
+  [data-callout-tone="danger"] {
+    --callout: var(--destructive);
+  }
+  [data-callout-tone="example"] {
+    --callout: var(--brand-2);
+  }
+  [data-callout-tone="quote"] {
+    --callout: var(--muted-foreground);
+  }
+}
+
+/* goey-toast: map the blob onto design tokens. Unlayered and prefixed with
+   `html` so it outranks the package's own (unlayered) light/dark rules. */
+html .gooey-wrapper[data-theme] {
+  font-family: var(--font-sans);
+}
+
+html .gooey-wrapper[data-theme] .gooey-blobSvg path {
+  fill: var(--popover);
+  stroke: var(--border);
+  stroke-width: 1px;
+}
+
+html .gooey-wrapper[data-theme] .gooey-blobSvg {
+  filter: drop-shadow(0 4px 12px oklch(0 0 0 / 0.08))
+    drop-shadow(0 1px 3px oklch(0 0 0 / 0.06));
+}
+
+/* The close button sets background and border inline. */
+html .gooey-wrapper[data-theme] .gooey-closeButton {
+  /* biome-ignore lint/complexity/noImportantStyles: beats inline style */
+  background: var(--popover) !important;
+  /* biome-ignore lint/complexity/noImportantStyles: beats inline style */
+  border: 1px solid var(--border) !important;
+  box-shadow: none;
+  color: var(--muted-foreground);
+}
+
+html .gooey-wrapper[data-theme] .gooey-titleDefault,
+html .gooey-wrapper[data-theme] .gooey-titleLoading {
+  color: var(--popover-foreground);
+}
+html .gooey-wrapper[data-theme] .gooey-titleSuccess {
+  color: var(--success);
+}
+html .gooey-wrapper[data-theme] .gooey-titleError {
+  color: var(--destructive);
+}
+html .gooey-wrapper[data-theme] .gooey-titleWarning {
+  color: var(--warning);
+}
+html .gooey-wrapper[data-theme] .gooey-titleInfo {
+  color: var(--info);
+}
+
+html .gooey-wrapper[data-theme] .gooey-timestamp,
+html .gooey-wrapper[data-theme] .gooey-description {
+  color: var(--muted-foreground);
+}
+
+html .gooey-wrapper[data-theme] .gooey-actionButton {
+  --gooey-tone: var(--foreground);
+  background: color-mix(in oklab, var(--gooey-tone) 10%, transparent);
+  color: var(--gooey-tone);
+}
+html .gooey-wrapper[data-theme] .gooey-actionButton:hover {
+  background: color-mix(in oklab, var(--gooey-tone) 16%, transparent);
+}
+html .gooey-wrapper[data-theme] .gooey-actionButton:active {
+  background: color-mix(in oklab, var(--gooey-tone) 22%, transparent);
+}
+html .gooey-wrapper[data-theme] .gooey-actionSuccess {
+  --gooey-tone: var(--success);
+}
+html .gooey-wrapper[data-theme] .gooey-actionError {
+  --gooey-tone: var(--destructive);
+}
+html .gooey-wrapper[data-theme] .gooey-actionWarning {
+  --gooey-tone: var(--warning);
+}
+html .gooey-wrapper[data-theme] .gooey-actionInfo {
+  --gooey-tone: var(--info);
+}
+
+html .gooey-wrapper[data-theme] .gooey-progressWrapper {
+  background: var(--muted);
+}
+html .gooey-wrapper[data-theme] .gooey-progressDefault {
+  background: var(--muted-foreground);
+}
+html .gooey-wrapper[data-theme] .gooey-progressSuccess {
+  background: var(--success);
+}
+html .gooey-wrapper[data-theme] .gooey-progressError {
+  background: var(--destructive);
+}
+html .gooey-wrapper[data-theme] .gooey-progressWarning {
+  background: var(--warning);
+}
+html .gooey-wrapper[data-theme] .gooey-progressInfo {
+  background: var(--info);
+}
+
+/* Toasts at the top stay clear of a notch or the status bar. */
+html [data-sonner-toaster][data-y-position="top"] {
+  top: calc(var(--offset-top) + env(safe-area-inset-top));
+}
+html [data-sonner-toaster][data-x-position="right"] {
+  right: calc(var(--offset-right) + env(safe-area-inset-right));
+}
+@media (max-width: 600px) {
+  html [data-sonner-toaster][data-y-position="top"] {
+    top: calc(var(--mobile-offset-top) + env(safe-area-inset-top));
+  }
+  html [data-sonner-toaster][data-x-position="right"] {
+    right: var(--mobile-offset-right);
+  }
+}
+
+/* Lift toasts above the mobile tab bar and its New button while they show. */
+@media (max-width: 767px) {
+  html:has([data-slot="bottom-nav"]:not(.hidden))
+    [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(--spacing(24) + env(safe-area-inset-bottom));
+  }
+}
+
+/* Assistant replies: callouts, inline code and tables read like the editor's.
+   Unlayered so they win over Streamdown's own utilities. */
+.assistant-callout {
+  display: block;
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  padding: --spacing(3) --spacing(3.5);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--callout);
+}
+.assistant-reply [data-streamdown="inline-code"] {
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--border);
+  padding: --spacing(0.5) --spacing(1.5);
+  font-weight: 600;
+  color: var(--destructive);
+}
+.assistant-reply [data-streamdown="table-wrapper"] {
+  border-radius: var(--radius-xl);
+}
+.assistant-reply [data-streamdown="table-header"] {
+  background-color: var(--background);
+  border-bottom: 2px solid color-mix(in oklab, var(--primary) 35%, transparent);
+}
+.assistant-reply [data-streamdown="table-header-cell"] {
+  color: var(--secondary-foreground);
+  font-weight: 700;
+}
