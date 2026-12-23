@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
-import Script from "next/script";
+import { Suspense } from "react";
 import "./globals.css";
+import { Analytics } from "@/components/analytics";
 import { PauseOffscreenLoops } from "@/components/app/pause-offscreen-loops";
 import { ServiceWorker } from "@/components/pwa/service-worker";
 import { Toaster } from "@/components/ui/toast";
@@ -94,13 +95,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Toaster />
         </TooltipProvider>
         {/* Optional analytics, off unless the install sets a script. */}
-        {process.env.NEXT_PUBLIC_ANALYTICS_SRC && (
-          <Script
-            src={process.env.NEXT_PUBLIC_ANALYTICS_SRC}
-            data-site={process.env.NEXT_PUBLIC_ANALYTICS_SITE}
-            strategy="afterInteractive"
-          />
-        )}
+        <Suspense>
+          <Analytics />
+        </Suspense>
       </body>
     </html>
   );
