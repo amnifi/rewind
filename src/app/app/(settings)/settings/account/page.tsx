@@ -19,6 +19,7 @@ import {
   SettingsSection,
   SettingsTitle,
 } from "@/components/settings/settings-panels";
+import { UsageAnalytics } from "@/components/settings/usage-analytics";
 import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { session as sessionTable } from "@/db/schema";
@@ -175,6 +176,8 @@ async function Profile() {
       >
         <ApiKeys keys={apiKeys} max={MAX_API_KEYS} />
       </SettingsSection>
+
+      <UsageAnalytics />
 
       <SettingsSection
         danger

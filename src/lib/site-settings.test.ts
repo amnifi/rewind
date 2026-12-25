@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { policyRedirect, readSiteSettings } from "@/lib/site-settings";
+import {
+  forgetEndpoint,
+  policyRedirect,
+  readSiteSettings,
+} from "@/lib/site-settings";
 
 test("nothing is added unless the install sets it", () => {
   assert.deepEqual(readSiteSettings({ TERMS_URL: "", ANALYTICS_SITE: "x" }), {
@@ -21,7 +25,11 @@ test("reads links and analytics from the environment", () => {
     {
       termsUrl: "https://a.example/terms",
       privacyUrl: "https://a.example/privacy",
-      analytics: { src: "https://b.example/s.js", site: "me" },
+      analytics: {
+        src: "https://b.example/s.js",
+        site: "me",
+        linksPeople: false,
+      },
     },
   );
 });
@@ -42,4 +50,32 @@ test("/terms and /privacy go to the pages the install sets", () => {
   assert.equal(policyRedirect("/terms", set), "https://a.example/terms");
   assert.equal(policyRedirect("/privacy", set), null);
   assert.equal(policyRedirect("/terms/more", set), null);
+});
+
+test("links people only when their analytics can be deleted", () => {
+  const env = {
+    ANALYTICS_SRC: "https://b.example/s.js?v=1",
+    ANALYTICS_SITE: "me",
+  };
+  const token = "t".repeat(32);
+  assert.deepEqual(forgetEndpoint(env), null);
+  assert.deepEqual(
+    forgetEndpoint({ ...env, ANALYTICS_FORGET_TOKEN: "short" }),
+    null,
+  );
+  assert.deepEqual(
+    forgetEndpoint({
+      ...env,
+      ANALYTICS_SITE: "",
+      ANALYTICS_FORGET_TOKEN: token,
+    }),
+    null,
+  );
+  const on = { ...env, ANALYTICS_FORGET_TOKEN: token };
+  assert.deepEqual(forgetEndpoint(on), {
+    url: "https://b.example/api/analytics/forget",
+    site: "me",
+    token,
+  });
+  assert.deepEqual(readSiteSettings(on).analytics?.linksPeople, true);
 });

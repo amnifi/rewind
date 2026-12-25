@@ -22,6 +22,7 @@ import { and, asc, eq, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
+import { forgetAnalytics } from "@/lib/analytics-forget";
 import { isGoogleEnabled, isSignupEnabled } from "@/lib/app-settings";
 import { deleteOwnAvatar } from "@/lib/avatar-storage";
 import { removeBackupSchedule } from "@/lib/backups";
@@ -297,6 +298,7 @@ export const auth = betterAuth({
         },
         // Their backup settings go with the account; stop the schedule too.
         after: async (user) => {
+          forgetAnalytics(user.id);
           await removeBackupSchedule(user.id).catch((error) =>
             console.warn("[backup] couldn't remove schedule", error),
           );
