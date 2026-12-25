@@ -1,4 +1,9 @@
 import { type Job, Worker } from "bullmq";
+import {
+  ANALYTICS_QUEUE,
+  type ForgetJob,
+  sendForget,
+} from "@/lib/analytics-forget";
 import { runBackupJob, runRestoreJob } from "@/lib/backup-jobs";
 import { syncAllSchedules } from "@/lib/backups";
 import {
@@ -47,12 +52,23 @@ async function main() {
   });
   worker.on("error", (error) => console.error("[worker]", error));
 
+  // Deletes a person's analytics after their account.
+  const analyticsWorker = new Worker<ForgetJob>(
+    ANALYTICS_QUEUE,
+    (job) => sendForget(job.data.userId),
+    { connection: redisConnection(), prefix: queuePrefix },
+  );
+  analyticsWorker.on("failed", (job, error) => {
+    console.error(`[analytics] deletion ${job?.id} failed: ${error.message}`);
+  });
+  analyticsWorker.on("error", (error) => console.error("[analytics]", error));
+
   await syncAllSchedules();
   console.log(`[worker] backup queue ready (concurrency ${CONCURRENCY})`);
 
   const stop = async (signal: string) => {
     console.log(`[worker] ${signal}: finishing running jobs`);
-    await worker.close();
+    await Promise.all([worker.close(), analyticsWorker.close()]);
     process.exit(0);
   };
   process.on("SIGTERM", () => void stop("SIGTERM"));

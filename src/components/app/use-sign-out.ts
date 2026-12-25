@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { clearAllPanelValues } from "@/components/app/panel-store";
 import { forgetReviewSettings } from "@/components/reminders/use-review-settings";
 import { toast } from "@/components/ui/toast";
+import { identifyForAnalytics } from "@/lib/analytics-identify";
 import { signOut } from "@/lib/auth-client";
 import { forgetSignedInData } from "@/lib/device-data";
 
@@ -29,6 +30,7 @@ export function useSignOut() {
         toast.failed("Couldn't sign out", error);
         return;
       }
+      identifyForAnalytics(null);
       forgetSignedInData();
       clearAllPanelValues();
       forgetReviewSettings();
