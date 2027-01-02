@@ -102,6 +102,28 @@ the seeded admin (`pnpm db:seed`), start verified. Migrations run
 automatically on deploy (`rewind-migrate` in `docker-compose.prod.yml`), or
 locally with `pnpm db:migrate`.
 
+## Configure the in-app assistant
+
+In **Settings → AI**, enter an OpenAI, Claude or OpenRouter key, or choose
+**Add OpenAI-compatible provider** for each additional service. Give each
+connection a name, API key and API root (for example, `https://example.com/v1`).
+Use **Load models** or enter a model ID manually. Select a text model that
+supports streaming and tool calling, optionally choose a vision model, then save.
+Chats containing images anywhere in their history use the vision model when
+configured. Otherwise they use the text model. A manual selection in the chat
+picker overrides both defaults. If a selected key fails, check that connection
+in Settings. The assistant will never retry with a different provider.
+
+Add up to eight custom connections. The picker loads each provider separately,
+with three concurrent requests per server process. Discovery results are cached
+for five minutes. **Load models** refreshes a connection. If an endpoint omits
+image capabilities, you can still enter a vision model ID manually.
+
+OpenAI and compatible connections use `POST /chat/completions` with bearer
+authentication. Discovery uses `GET /models`. Responses-only models are
+unsupported. Admins can configure shared connections in **Admin → Server AI**.
+The free-only option limits shared access to free OpenRouter models.
+
 ## Connect AI clients
 
 Everything the in-app assistant can do (reminders, categories, trash,

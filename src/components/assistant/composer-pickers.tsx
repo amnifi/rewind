@@ -22,7 +22,7 @@ import {
   useState,
 } from "react";
 import {
-  type AssistantModels,
+  type AssistantListings,
   listAssistantModels,
 } from "@/app/app/assistant-actions";
 import {
@@ -399,24 +399,25 @@ export function PickChip({
   );
 }
 
-export const PROVIDER_LABELS: Record<AiProvider, string> = {
-  openrouter: "OpenRouter",
-  anthropic: "Claude",
-};
-
 /** A model id without its vendor prefix, e.g. `claude-sonnet-4`. */
 export function shortModel(id: string) {
   return id.slice(id.lastIndexOf("/") + 1);
 }
 
-/** Listed once per page load; opening the picker again refreshes it. */
-let modelsCache: Promise<AssistantModels> | null = null;
+type Listing = AssistantListings["providers"][number];
+type AssistantModels = {
+  fallback: AssistantListings["fallback"];
+  providers: (Omit<Listing, "listing"> &
+    Partial<Awaited<Listing["listing"]>>)[];
+};
 
 export function ModelPicker({
+  hasImages,
   value,
   onPick,
   onClose,
 }: {
+  hasImages: boolean;
   value: ModelChoice;
   onPick: (choice: ModelChoice) => void;
   onClose: () => void;
@@ -429,26 +430,42 @@ export function ModelPicker({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` reloads the list
   useEffect(() => {
     let live = true;
-    const cached = modelsCache;
-    const fresh = listAssistantModels();
-    modelsCache = fresh;
-    cached?.then((found) => {
-      if (live) setData((current) => current ?? found);
-    });
-    fresh
-      .then((found) => {
+    listAssistantModels(hasImages)
+      .then(({ fallback, providers }) => {
         if (!live) return;
-        setData(found);
-        setFailed(false);
+        setData({
+          fallback,
+          providers: providers.map(({ provider, label }) => ({
+            provider,
+            label,
+          })),
+        });
+        for (const { provider, listing } of providers) {
+          Promise.resolve(listing)
+            .catch(() => ({ models: [], error: "Couldn't load models." }))
+            .then((result) => {
+              if (!live) return;
+              setData(
+                (current) =>
+                  current && {
+                    ...current,
+                    providers: current.providers.map((group) =>
+                      group.provider === provider
+                        ? { ...group, ...result }
+                        : group,
+                    ),
+                  },
+              );
+            });
+        }
       })
       .catch(() => {
-        modelsCache = null;
         if (live) setFailed(true);
       });
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [attempt, hasImages]);
 
   const pick = (choice: ModelChoice) => {
     onPick(choice);
@@ -534,22 +551,26 @@ export function ModelPicker({
                 </CommandItem>
               </CommandGroup>
               {data.providers.map((group) => (
-                <CommandGroup
-                  key={group.provider}
-                  heading={PROVIDER_LABELS[group.provider]}
-                >
+                <CommandGroup key={group.provider} heading={group.label}>
                   {group.error ? (
                     <p className="px-2 py-1.5 text-xs text-destructive">
                       {group.error}
                     </p>
                   ) : null}
-                  {group.models.map((model) => (
+                  {!group.models ? (
+                    <Skeleton className="h-9 w-full rounded-lg" />
+                  ) : null}
+                  {group.models?.map((model) => (
                     <CommandItem
                       key={model.id}
-                      value={`${group.provider} ${model.id} ${model.name ?? ""}`}
+                      value={`${group.label} ${group.provider} ${model.id} ${model.name ?? ""}`}
                       data-checked={isOn(group.provider, model.id)}
                       onSelect={() =>
-                        pick({ provider: group.provider, model: model.id })
+                        pick({
+                          label: group.label,
+                          provider: group.provider,
+                          model: model.id,
+                        })
                       }
                       className="min-h-10 rounded-lg md:min-h-8"
                     >

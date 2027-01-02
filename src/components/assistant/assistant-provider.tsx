@@ -24,7 +24,7 @@ import { refreshCategories } from "@/components/categories/category-store";
 import { offerPush } from "@/components/reminders/ensure-push";
 import { currentHour12 } from "@/components/use-date-format";
 import { useUnsavedWarning } from "@/hooks/use-unsaved-warning";
-import { AI_PROVIDERS, type AiProvider } from "@/lib/ai-settings";
+import { type AiProvider, parseAiProvider } from "@/lib/ai-settings";
 import { questionsStopped } from "@/lib/assistant-ask-tool";
 import type { AssistantContext as PageContext } from "@/lib/assistant-context";
 import type { ToolPickId } from "@/lib/assistant-picks";
@@ -43,7 +43,11 @@ export type WebSearchState = {
 export const ASSISTANT_PATH = "/app/assistant";
 
 /** A text model picked in the panel; null uses the one from settings. */
-export type ModelChoice = { provider: AiProvider; model: string } | null;
+export type ModelChoice = {
+  label?: string;
+  provider: AiProvider;
+  model: string;
+} | null;
 
 /** An image pasted, dropped or picked into the composer. */
 export type DraftImage = {
@@ -120,7 +124,7 @@ function lastChat() {
 }
 
 /** The model last picked in this browser; kept across chats. */
-const MODEL_KEY = "assistant-model";
+const MODEL_KEY = DEVICE_KEYS.assistantModel;
 
 function savedModel(): ModelChoice {
   try {
@@ -129,10 +133,13 @@ function savedModel(): ModelChoice {
       model?: unknown;
     } | null;
     return value &&
-      AI_PROVIDERS.includes(value.provider as AiProvider) &&
+      parseAiProvider(value.provider) &&
       typeof value.model === "string" &&
       value.model
-      ? { provider: value.provider as AiProvider, model: value.model }
+      ? {
+          provider: value.provider as AiProvider,
+          model: value.model,
+        }
       : null;
   } catch {
     return null;
@@ -184,7 +191,11 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     modelRef.current = next;
     setModelState(next);
     try {
-      if (next) localStorage.setItem(MODEL_KEY, JSON.stringify(next));
+      if (next)
+        localStorage.setItem(
+          MODEL_KEY,
+          JSON.stringify({ provider: next.provider, model: next.model }),
+        );
       else localStorage.removeItem(MODEL_KEY);
     } catch {}
   }, []);
@@ -203,16 +214,33 @@ export function AssistantProvider({ children }: { children: React.ReactNode }) {
     let live = true;
     fetch("/api/ai/status", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
-      .then((body: { text?: boolean; webSearch?: boolean } | null) => {
-        if (!live || !body) return;
-        setReady(!!body.text);
-        setSearchAvailable(!!body.webSearch);
-      })
+      .then(
+        (
+          body: {
+            text?: boolean;
+            webSearch?: boolean;
+            providers?: { provider: AiProvider; label: string }[];
+          } | null,
+        ) => {
+          if (!live || !body) return;
+          const current = modelRef.current;
+          if (current && body.providers) {
+            const selected = body.providers.find(
+              (p) => p.provider === current.provider,
+            );
+            if (!selected) setModel(null);
+            else if (selected.label !== current.label)
+              setModel({ ...current, label: selected.label });
+          }
+          setReady(!!body.text);
+          setSearchAvailable(!!body.webSearch);
+        },
+      )
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [showing]);
+  }, [showing, setModel]);
   const router = useRouter();
   /** Workspace tool calls whose result the page already caught up with. */
   const synced = useRef(new Set<string>());

@@ -7,7 +7,14 @@ import {
   SparklesIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import {
   listAiModels,
   saveAiSettings,
@@ -37,24 +44,21 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 import {
   AI_MODEL_KINDS,
-  AI_PROVIDERS,
   type AiModelChoice,
   type AiModelKind,
   type AiModelOption,
   type AiProvider,
   type AiSettingsScope,
   type AiSettingsView,
+  isCustomProvider,
+  MAX_CUSTOM_PROVIDERS,
   OPENROUTER_BASE_URL,
-  providerServes,
+  providerIds,
+  providerLabel,
 } from "@/lib/ai-settings";
 import { cn } from "@/lib/utils";
 
 const controlClass = "h-10 md:h-9";
-
-const PROVIDER_LABELS: Record<AiProvider, string> = {
-  openrouter: "OpenRouter",
-  anthropic: "Claude",
-};
 
 const JOBS: Record<AiModelKind, { label: string; hint: string }> = {
   text: {
@@ -63,7 +67,7 @@ const JOBS: Record<AiModelKind, { label: string; hint: string }> = {
   },
   vision: {
     label: "Vision model",
-    hint: "Reading images, such as photos and scans in your attachments.",
+    hint: "Used for chats with images, including earlier turns. A manual chat selection overrides this. Enter the model ID if image support isn’t listed.",
   },
 };
 
@@ -165,7 +169,12 @@ function ModelPicker({
   );
 }
 
-type Draft = { baseUrl: string; apiKey: string; clearKey: boolean };
+type Draft = {
+  name?: string;
+  baseUrl: string;
+  apiKey: string;
+  clearKey: boolean;
+};
 
 export function AiSettingsForm({
   settings,
@@ -178,35 +187,56 @@ export function AiSettingsForm({
   const id = useId();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<AiProvider, Draft>>(() => ({
-    openrouter: {
-      baseUrl: settings.providers.openrouter.baseUrl,
-      apiKey: "",
-      clearKey: false,
-    },
-    anthropic: {
-      baseUrl: settings.providers.anthropic.baseUrl,
-      apiKey: "",
-      clearKey: false,
-    },
-  }));
-  const [models, setModels] = useState<Record<AiProvider, AiModelOption[]>>({
-    openrouter: [],
-    anthropic: [],
+  const [drafts, setDrafts] = useState<Record<AiProvider, Draft>>(() => {
+    const initial = {} as Record<AiProvider, Draft>;
+    for (const id of providerIds(settings.providers)) {
+      const { name, baseUrl } = settings.providers[id];
+      initial[id] = { name, baseUrl, apiKey: "", clearKey: false };
+    }
+    return initial;
   });
-  const [loading, setLoading] = useState<Record<AiProvider, boolean>>({
-    openrouter: false,
-    anthropic: false,
-  });
+  const requests = useRef(new Map<AiProvider, symbol>());
+  const [models, setModels] = useState<
+    Partial<Record<AiProvider, AiModelOption[]>>
+  >({});
+  const [loading, setLoading] = useState<Partial<Record<AiProvider, boolean>>>(
+    {},
+  );
   const [modelsErrors, setModelsErrors] = useState<
-    Record<AiProvider, string | null>
-  >({ openrouter: null, anthropic: null });
+    Partial<Record<AiProvider, string | null>>
+  >({});
   const [chosen, setChosen] = useState<Record<AiModelKind, AiModelChoice>>(
     settings.models,
   );
   const [freeOnly, setFreeOnly] = useState(settings.freeModelsOnly);
 
+  function removeProvider(provider: AiProvider) {
+    setDrafts((current) => {
+      const next = { ...current };
+      delete next[provider];
+      return next;
+    });
+    setChosen((current) => {
+      const next = { ...current };
+      for (const kind of AI_MODEL_KINDS) {
+        if (next[kind].provider === provider)
+          next[kind] = { provider: "openrouter", model: null };
+      }
+      return next;
+    });
+  }
+
   function updateDraft(provider: AiProvider, patch: Partial<Draft>) {
+    if (
+      patch.baseUrl !== undefined ||
+      patch.apiKey !== undefined ||
+      patch.clearKey
+    ) {
+      requests.current.delete(provider);
+      setLoading((current) => ({ ...current, [provider]: false }));
+      setModels((current) => ({ ...current, [provider]: [] }));
+      setModelsErrors((current) => ({ ...current, [provider]: null }));
+    }
     setDrafts((current) => ({
       ...current,
       [provider]: { ...current[provider], ...patch },
@@ -217,10 +247,23 @@ export function AiSettingsForm({
     provider: AiProvider,
     baseUrl = drafts[provider].baseUrl,
     apiKey = drafts[provider].apiKey,
+    refresh = true,
   ) {
     setModelsErrors((current) => ({ ...current, [provider]: null }));
+    const request = Symbol();
+    requests.current.set(provider, request);
     setLoading((current) => ({ ...current, [provider]: true }));
-    const result = await listAiModels(scope, { provider, baseUrl, apiKey });
+    const result = await listAiModels(scope, {
+      provider,
+      baseUrl,
+      apiKey,
+      refresh,
+    }).catch(() => ({
+      ok: false as const,
+      error: "Couldn't load the provider’s models.",
+    }));
+    if (requests.current.get(provider) !== request) return;
+    requests.current.delete(provider);
     setLoading((current) => ({ ...current, [provider]: false }));
     if (!result.ok) {
       setModelsErrors((current) => ({ ...current, [provider]: result.error }));
@@ -229,16 +272,15 @@ export function AiSettingsForm({
     setModels((current) => ({ ...current, [provider]: result.data.models }));
   }
 
-  // Fill the pickers from the saved endpoints once, so switching a model
-  // doesn't need the lists asked for first. Claude lists nothing without a
-  // key, so it waits for one.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: on mount only.
+  // Only load the current jobs. Other connections load when selected.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: initial saved choices only.
   useEffect(() => {
-    for (const provider of AI_PROVIDERS) {
+    for (const provider of new Set(
+      Object.values(settings.models).map((choice) => choice.provider),
+    )) {
       const saved = settings.providers[provider];
-      if (provider === "openrouter" || saved.hasApiKey) {
-        void loadModels(provider, saved.baseUrl, "");
-      }
+      if (provider === "openrouter" || saved.hasApiKey)
+        void loadModels(provider, saved.baseUrl, "", false);
     }
   }, []);
 
@@ -247,9 +289,9 @@ export function AiSettingsForm({
       AiProvider,
       Record<AiModelKind, AiModelOption[]>
     >;
-    for (const provider of AI_PROVIDERS) {
+    for (const provider of providerIds(models)) {
       lists[provider] = { text: [], vision: [] };
-      for (const model of models[provider]) {
+      for (const model of models[provider] ?? []) {
         if (freeOnly && !model.free) continue;
         for (const kind of model.kinds) lists[provider][kind].push(model);
       }
@@ -257,7 +299,7 @@ export function AiSettingsForm({
     return lists;
   }, [models, freeOnly]);
 
-  /** Free models only run on OpenRouter, so Claude choices move there. */
+  /** Free models only run on OpenRouter, so other choices move there. */
   function toggleFreeOnly(next: boolean) {
     setFreeOnly(next);
     if (!next) return;
@@ -276,6 +318,17 @@ export function AiSettingsForm({
     // A model id means nothing to the other provider: go back to the saved
     // one if this is the saved provider, else start empty.
     const saved = settings.models[kind];
+    const draft = drafts[provider];
+    if (
+      !loading[provider] &&
+      !models[provider]?.length &&
+      !draft.clearKey &&
+      (provider === "openrouter" || settings.providers[provider]?.hasApiKey) &&
+      !draft.apiKey &&
+      draft.baseUrl === settings.providers[provider]?.baseUrl
+    ) {
+      void loadModels(provider, draft.baseUrl, "", false);
+    }
     setChosen((current) => ({
       ...current,
       [kind]: {
@@ -287,8 +340,8 @@ export function AiSettingsForm({
 
   function renderJob(kind: AiModelKind) {
     const choice = chosen[kind];
-    const providers = AI_PROVIDERS.filter(
-      (p) => providerServes(p, kind) && (!freeOnly || p === "openrouter"),
+    const providers = providerIds(drafts).filter(
+      (p) => !freeOnly || p === "openrouter",
     );
     const fieldId = `${id}-${kind}`;
     return (
@@ -303,7 +356,7 @@ export function AiSettingsForm({
             aria-label={`${JOBS[kind].label} provider`}
             options={providers.map((provider) => ({
               value: provider,
-              label: PROVIDER_LABELS[provider],
+              label: providerLabel(provider, drafts[provider].name),
             }))}
             className="sm:w-40 sm:shrink-0"
           />
@@ -320,7 +373,7 @@ export function AiSettingsForm({
             key={choice.provider}
             id={fieldId}
             name={`${kind}.model`}
-            models={byKind[choice.provider][kind]}
+            models={byKind[choice.provider]?.[kind] ?? []}
             value={choice.model}
             onChange={(model) =>
               setChosen((current) => ({
@@ -328,7 +381,7 @@ export function AiSettingsForm({
                 [kind]: { ...current[kind], model },
               }))
             }
-            loading={loading[choice.provider]}
+            loading={!!loading[choice.provider]}
           />
         </div>
         <FieldDescription>{JOBS[kind].hint}</FieldDescription>
@@ -346,13 +399,18 @@ export function AiSettingsForm({
         setError(result.error);
         return;
       }
-      for (const provider of AI_PROVIDERS) {
-        updateDraft(provider, { apiKey: "", clearKey: false });
+      for (const provider of providerIds(drafts)) {
+        setDrafts((current) => ({
+          ...current,
+          [provider]: { ...current[provider], apiKey: "", clearKey: false },
+        }));
       }
       toast.success("AI settings saved");
     });
   }
 
+  const atLimit =
+    Object.keys(drafts).filter(isCustomProvider).length >= MAX_CUSTOM_PROVIDERS;
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-7 sm:gap-8">
       <SettingsSection
@@ -364,8 +422,13 @@ export function AiSettingsForm({
         }
       >
         <div className="grid gap-3 md:grid-cols-2">
-          {AI_PROVIDERS.map((provider) => {
-            const saved = settings.providers[provider];
+          {providerIds(drafts).map((provider) => {
+            const custom = isCustomProvider(provider);
+            const saved = settings.providers[provider] ?? {
+              baseUrl: "",
+              hasApiKey: false,
+              apiKeyHint: null,
+            };
             const draft = drafts[provider];
             const claude = provider === "anthropic";
             const urlChanged =
@@ -394,17 +457,47 @@ export function AiSettingsForm({
                     tone={claude ? "violet" : "indigo"}
                   />
                   <div className="min-w-0">
-                    <p className="text-[0.9375rem] font-semibold text-foreground">
-                      {PROVIDER_LABELS[provider]}
+                    <p className="truncate text-[0.9375rem] font-semibold text-foreground">
+                      {providerLabel(provider, drafts[provider].name)}
                     </p>
                     <p className="truncate text-xs text-muted-foreground">
                       {claude
                         ? "Anthropic's own API"
-                        : "or any OpenAI-compatible API"}
+                        : provider === "openai"
+                          ? "OpenAI’s own API"
+                          : custom
+                            ? "OpenAI-compatible API"
+                            : "or any OpenAI-compatible API"}
                     </p>
                   </div>
                 </div>
-                {claude ? null : (
+                {custom ? (
+                  <>
+                    <input
+                      type="hidden"
+                      name="customProvider"
+                      value={provider}
+                    />
+                    <Field>
+                      <FieldLabel htmlFor={`${fieldId}-name`}>
+                        Provider name
+                      </FieldLabel>
+                      <Input
+                        id={`${fieldId}-name`}
+                        name={`${provider}.name`}
+                        required
+                        maxLength={50}
+                        autoComplete="off"
+                        className={controlClass}
+                        value={draft.name ?? ""}
+                        onChange={(event) =>
+                          updateDraft(provider, { name: event.target.value })
+                        }
+                      />
+                    </Field>
+                  </>
+                ) : null}
+                {claude || provider === "openai" ? null : (
                   <Field>
                     <FieldLabel htmlFor={`${fieldId}-url`}>Base URL</FieldLabel>
                     <Input
@@ -422,7 +515,9 @@ export function AiSettingsForm({
                       className={controlClass}
                     />
                     <FieldDescription>
-                      {draft.baseUrl !== OPENROUTER_BASE_URL ? (
+                      {custom ? (
+                        "Enter the API root, such as https://example.com/v1. Leave off /chat/completions."
+                      ) : draft.baseUrl !== OPENROUTER_BASE_URL ? (
                         <button
                           type="button"
                           onClick={() =>
@@ -456,7 +551,11 @@ export function AiSettingsForm({
                         ? `•••• ${saved.apiKeyHint ?? ""}`
                         : claude
                           ? "sk-ant-…"
-                          : "sk-or-…"
+                          : provider === "openai"
+                            ? "sk-…"
+                            : custom
+                              ? "API key"
+                              : "sk-or-…"
                     }
                     autoComplete="new-password"
                     spellCheck={false}
@@ -492,19 +591,30 @@ export function AiSettingsForm({
                   <Button
                     type="button"
                     variant="outline"
-                    disabled={loading[provider]}
+                    disabled={loading[provider] || draft.clearKey}
                     onClick={() => void loadModels(provider)}
                     className={controlClass}
                   >
                     {loading[provider] ? <Spinner /> : <RefreshCwIcon />}
                     {loading[provider] ? "Loading models…" : "Load models"}
                   </Button>
-                  {models[provider].length ? (
+                  {models[provider]?.length ? (
                     <span className="num text-sm text-muted-foreground">
-                      {models[provider].length} models
+                      {models[provider]?.length} models
                     </span>
                   ) : null}
                 </div>
+                {custom ? (
+                  <Button
+                    type="button"
+                    className={controlClass}
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => removeProvider(provider)}
+                  >
+                    Remove provider
+                  </Button>
+                ) : null}
                 {modelsErrors[provider] ? (
                   <Alert className="rounded-xl border-warning/40 bg-background text-warning">
                     <TriangleAlertIcon />
@@ -517,6 +627,29 @@ export function AiSettingsForm({
             );
           })}
         </div>
+        {providerIds(settings.providers)
+          .filter((id) => !drafts[id])
+          .map((id) => (
+            <input key={id} type="hidden" name="removeProvider" value={id} />
+          ))}
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-10 w-full whitespace-normal sm:w-fit"
+          disabled={pending || atLimit}
+          onClick={() =>
+            updateDraft(`custom-${crypto.randomUUID()}`, {
+              name: "",
+              baseUrl: "",
+              apiKey: "",
+              clearKey: false,
+            })
+          }
+        >
+          {atLimit
+            ? `Limit of ${MAX_CUSTOM_PROVIDERS} custom providers reached`
+            : "Add OpenAI-compatible provider"}
+        </Button>
       </SettingsSection>
 
       <SettingsSection

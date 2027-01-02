@@ -1,4 +1,4 @@
-import type { AiTarget } from "@/lib/ai";
+import type { AiTarget } from "@/lib/ai-target";
 import { type OutboundTrust, outboundFetch } from "@/lib/outbound";
 
 const TIMEOUT_MS = 60_000;
@@ -117,7 +117,8 @@ async function compatibleText(
   const headers = { Authorization: `Bearer ${target.apiKey}` };
   const request = {
     model: target.model,
-    max_tokens: options.maxTokens ?? MAX_TOKENS,
+    [target.provider === "openai" ? "max_completion_tokens" : "max_tokens"]:
+      options.maxTokens ?? MAX_TOKENS,
     messages: [
       { role: "system", content: prompt.system },
       { role: "user", content: prompt.user },

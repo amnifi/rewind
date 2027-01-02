@@ -1,10 +1,8 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
-import {
-  getEffectiveAiSettings,
-  getUserAiConfig,
-  webSearchTarget,
-} from "@/lib/ai";
+import { getEffectiveAiSettings, webSearchTarget } from "@/lib/ai";
+import { assistantProviders } from "@/lib/ai-settings";
+import { resolveTarget } from "@/lib/ai-target";
 import { auth } from "@/lib/auth";
 import { secretboxConfigured } from "@/lib/secretbox";
 
@@ -22,16 +20,15 @@ export async function GET() {
       webSearch: false,
     });
   }
-  const [config, settings] = await Promise.all([
-    getUserAiConfig(session.user.id),
-    getEffectiveAiSettings(session.user.id).then((r) => r.settings),
-  ]);
+  const resolved = await getEffectiveAiSettings(session.user.id);
+  const { settings } = resolved;
   const search = settings.webSearch.enabled
     ? webSearchTarget(settings.webSearch, "user")
     : null;
   return NextResponse.json(
     {
-      text: config.text !== null,
+      providers: assistantProviders(resolved),
+      text: (await resolveTarget(resolved, settings.models.text)) !== null,
       webSearch: search !== null,
     },
     { headers: { "Cache-Control": "no-store" } },
