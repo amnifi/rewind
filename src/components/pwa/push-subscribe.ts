@@ -22,7 +22,12 @@ export async function subscribeToPush(vapidKey: string) {
     userVisibleOnly: true,
     applicationServerKey: base64UrlToBytes(vapidKey),
   });
-  if (!(await savePushSubscription(created.toJSON()))) {
+  if (
+    !(await savePushSubscription(
+      created.toJSON(),
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ))
+  ) {
     await created.unsubscribe();
     throw new Error("This device couldn't be registered.");
   }

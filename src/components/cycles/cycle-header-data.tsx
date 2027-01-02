@@ -3,6 +3,7 @@ import { getCycleHome, listCycleShares } from "@/lib/cycle-shares";
 import { getCurrentUser } from "@/lib/session";
 import { CycleNav } from "./cycle-nav";
 import { CyclePersonSwitcher } from "./cycle-person-switcher";
+import { CycleTimeZone } from "./cycle-time-zone";
 
 /**
  * Checks Cycle visibility behind `<Suspense>` in the Cycle layout so accounts
@@ -19,6 +20,7 @@ export async function CycleChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      {home.ownTracking ? <CycleTimeZone /> : null}
       <div className="flex flex-col gap-4">
         <h1 className="text-[2.125rem]/tight font-extrabold tracking-tight sm:text-[2.5rem]/tight">
           Cycle

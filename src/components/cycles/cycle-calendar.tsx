@@ -109,12 +109,14 @@ function dayAriaLabel(
  * and a per-day sheet with the shared `DayLogEditor` plus quick period actions.
  */
 export function CycleCalendar({
+  openToday = false,
   monthData,
   logs,
   periods,
   today,
   viewer,
 }: {
+  openToday?: boolean;
   monthData: CycleMonth;
   logs: CycleDayLog[];
   periods: CyclePeriod[];
@@ -124,7 +126,9 @@ export function CycleCalendar({
   const router = useRouter();
   const f = useDateFormat();
   const [navigating, startNavigating] = useTransition();
-  const [selectedIso, setSelectedIso] = useState<IsoDate | null>(null);
+  const [selectedIso, setSelectedIso] = useState<IsoDate | null>(
+    openToday ? today : null,
+  );
   const [periodSheet, setPeriodSheet] = useState<PeriodSheetState | null>(null);
   const [quickPending, setQuickPending] = useState<"start" | "end" | null>(
     null,
@@ -698,6 +702,7 @@ export function CycleCalendar({
               <DayLogEditor
                 key={`${actionOwnerId ?? ""}:${selectedIso}`}
                 date={selectedIso}
+                moodFirst={openToday && selectedIso === today}
                 initialLog={selectedLog}
                 isFuture={isSelectedFuture}
                 readOnly={!canEdit}

@@ -1,0 +1,1 @@
+ALTER TABLE "cycle_settings" ADD COLUMN "check_ins_enabled" boolean DEFAULT true NOT NULL;

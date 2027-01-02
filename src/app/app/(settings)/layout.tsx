@@ -1,6 +1,6 @@
 import { SettingsNav } from "@/components/settings/settings-nav";
 
-/** One Settings area: General (the hub), Account, AI, Team and Backup. From
+/** One Settings area: General (the hub), Account, Cycle, AI, Team and Backup. From
  * `md` up a segmented control sits above the page; on phones the hub lists the
  * pages and the others open with a back button. Each page brings its own
  * large title. Admin has its own area at `/app/admin`. */

@@ -7,7 +7,6 @@ import {
   InfoIcon,
   PencilIcon,
   PlusIcon,
-  SettingsIcon,
   Share2Icon,
   SparklesIcon,
 } from "lucide-react";
@@ -46,7 +45,6 @@ import {
 } from "./cycle-format";
 import { CycleIllustration } from "./cycle-illustration";
 import { CycleRing } from "./cycle-ring";
-import { CycleSettingsSheet } from "./cycle-settings-sheet";
 import { CycleShareSheet } from "./cycle-share-sheet";
 import { DayLogEditor } from "./day-log-editor";
 import { EndPeriodSheet } from "./end-period-sheet";
@@ -56,7 +54,7 @@ import { PeriodSheet, type PeriodSheetState } from "./period-sheet";
 /**
  * Cycle home: empty onboarding state when nothing is logged yet, or the full
  * cycle overview (ring, status, primary action, coming up, today's log,
- * disclaimer, sharing sheet and settings sheet).
+ * disclaimer and sharing sheet).
  */
 export function CycleHome({
   overview,
@@ -72,7 +70,6 @@ export function CycleHome({
   const f = useDateFormat();
   const [periodSheet, setPeriodSheet] = useState<PeriodSheetState | null>(null);
   const [endOpen, setEndOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
   const isOwner = viewer.role === "owner";
@@ -93,6 +90,32 @@ export function CycleHome({
       </time>
     </p>
   );
+
+  const header = (
+    <div className="flex items-center justify-between gap-3">
+      {dateLine}
+      {isOwner ? (
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon-lg"
+          aria-label="Share your cycle"
+          title="Share"
+          onClick={() => setShareOpen(true)}
+        >
+          <Share2Icon aria-hidden="true" />
+        </Button>
+      ) : null}
+    </div>
+  );
+  const shareSheet = isOwner ? (
+    <CycleShareSheet
+      open={shareOpen}
+      onOpenChange={setShareOpen}
+      initialShares={shares}
+      initialSharedWithMe={sharedWithMe}
+    />
+  ) : null;
 
   if (isEmpty) {
     if (!isOwner) {
@@ -144,28 +167,16 @@ export function CycleHome({
 
     return (
       <div className="flex flex-col gap-6">
-        <div className="flex items-center justify-between gap-3">
-          {dateLine}
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon-lg"
-            aria-label="Share your cycle"
-            title="Share"
-            onClick={() => setShareOpen(true)}
-          >
-            <Share2Icon aria-hidden="true" />
-          </Button>
-        </div>
-
-        <CycleEmptyOnboarding overview={overview} />
-
-        <CycleShareSheet
-          open={shareOpen}
-          onOpenChange={setShareOpen}
-          initialShares={shares}
-          initialSharedWithMe={sharedWithMe}
+        {header}
+        <CycleEmptyOnboarding
+          key={[
+            overview.settings.cycleLength,
+            overview.settings.periodLength,
+            overview.settings.lutealLength,
+          ].join("-")}
+          overview={overview}
         />
+        {shareSheet}
       </div>
     );
   }
@@ -195,34 +206,7 @@ export function CycleHome({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Date line + owner-only share & settings controls */}
-      <div className="flex items-center justify-between gap-3">
-        {dateLine}
-        {isOwner ? (
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon-lg"
-              aria-label="Share your cycle"
-              title="Share"
-              onClick={() => setShareOpen(true)}
-            >
-              <Share2Icon aria-hidden="true" />
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="icon-lg"
-              aria-label="Cycle settings"
-              title="Cycle settings"
-              onClick={() => setSettingsOpen(true)}
-            >
-              <SettingsIcon aria-hidden="true" className="size-4.5" />
-            </Button>
-          </div>
-        ) : null}
-      </div>
+      {header}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
         {/* Today: the ring, the status and the main actions */}
@@ -471,21 +455,7 @@ export function CycleHome({
           onOpenChange={setEndOpen}
         />
       ) : null}
-      {isOwner ? (
-        <>
-          <CycleSettingsSheet
-            open={settingsOpen}
-            settings={overview.settings}
-            onOpenChange={setSettingsOpen}
-          />
-          <CycleShareSheet
-            open={shareOpen}
-            onOpenChange={setShareOpen}
-            initialShares={shares}
-            initialSharedWithMe={sharedWithMe}
-          />
-        </>
-      ) : null}
+      {shareSheet}
     </div>
   );
 }

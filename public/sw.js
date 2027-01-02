@@ -110,6 +110,7 @@ self.addEventListener("push", (event) => {
       icon: `/icons/icon-192.png?v=${ICON_VERSION}`,
       // One notification per item: a repeat replaces it instead of stacking.
       tag: data.tag,
+      renotify: data.tag === "cycle-check-in",
       data: { url: data.url || "/app", reminderId: data.reminderId },
       // A reminder stays until it's dealt with. Browsers without action
       // buttons (iOS) just open the app on a tap.

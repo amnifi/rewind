@@ -151,6 +151,8 @@ async function snapshot(userId: string) {
     })),
     cycleSettings: cycleConfig
       ? {
+          moodCheckInsEnabled: cycleConfig.moodCheckInsEnabled,
+          periodCheckInsEnabled: cycleConfig.periodCheckInsEnabled,
           cycleLength: cycleConfig.cycleLength,
           periodLength: cycleConfig.periodLength,
           lutealLength: cycleConfig.lutealLength,
@@ -348,10 +350,22 @@ const backupSchema = z.object({
     .optional(),
   cycleSettings: z
     .object({
+      checkInsEnabled: z.boolean().optional(),
+      moodCheckInsEnabled: z.boolean().optional(),
+      periodCheckInsEnabled: z.boolean().optional(),
       cycleLength: cycleLength(CYCLE_LIMITS.cycleLength),
       periodLength: cycleLength(CYCLE_LIMITS.periodLength),
       lutealLength: cycleLength(CYCLE_LIMITS.lutealLength),
     })
+    .transform(({ checkInsEnabled, ...settings }) =>
+      checkInsEnabled === undefined
+        ? settings
+        : {
+            moodCheckInsEnabled: checkInsEnabled,
+            periodCheckInsEnabled: checkInsEnabled,
+            ...settings,
+          },
+    )
     .nullable()
     .optional(),
 });

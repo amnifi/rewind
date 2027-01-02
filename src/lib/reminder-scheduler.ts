@@ -1,6 +1,7 @@
 import { inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { reminder, reminderOccurrence } from "@/db/schema";
+import { sendCycleCheckIns } from "@/lib/cycle-check-in";
 import { sendPush, vapidPublicKey } from "@/lib/push";
 import { armSeries, occurrenceRef } from "@/lib/reminders";
 
@@ -158,6 +159,15 @@ export function startReminderScheduler() {
   started = true;
   const run = () =>
     tick().catch((error) => console.error("[reminders] tick failed", error));
+  const checkCycles = () => {
+    if (vapidPublicKey()) {
+      void sendCycleCheckIns().catch((error) =>
+        console.error("[cycle] check-in failed", error),
+      );
+    }
+  };
+  checkCycles();
+  setInterval(checkCycles, 5 * TICK_MS).unref();
   void run();
   setInterval(run, TICK_MS).unref();
 }

@@ -2,9 +2,11 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 
-const CycleVisibleContext = createContext(false);
+type CycleVisibility = { visible: boolean; ownTracking: boolean };
+const hidden = { visible: false, ownTracking: false };
+const CycleVisibleContext = createContext<CycleVisibility>(hidden);
 const SetCycleVisibleContext = createContext<
-  ((visible: boolean) => void) | null
+  ((visible: CycleVisibility) => void) | null
 >(null);
 
 /**
@@ -17,7 +19,7 @@ export function NavVisibilityProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [cycleVisible, setCycleVisible] = useState(false);
+  const [cycleVisible, setCycleVisible] = useState(hidden);
 
   return (
     <SetCycleVisibleContext value={setCycleVisible}>
@@ -27,17 +29,21 @@ export function NavVisibilityProvider({
 }
 
 /** Syncs the server-computed Cycle visibility into the app shell context. */
-export function SyncCycleVisibility({ visible }: { visible: boolean }) {
+export function SyncCycleVisibility({ visible, ownTracking }: CycleVisibility) {
   const setCycleVisible = useContext(SetCycleVisibleContext);
 
   useEffect(() => {
-    setCycleVisible?.(visible);
-  }, [setCycleVisible, visible]);
+    setCycleVisible?.({ visible, ownTracking });
+  }, [setCycleVisible, visible, ownTracking]);
 
   return null;
 }
 
 /** Whether the Cycle section should be shown in navigation. */
 export function useCycleVisible() {
-  return useContext(CycleVisibleContext);
+  return useContext(CycleVisibleContext).visible;
+}
+
+export function useOwnCycleTracking() {
+  return useContext(CycleVisibleContext).ownTracking;
 }

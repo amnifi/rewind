@@ -127,6 +127,8 @@ export async function getCycleSettings(userId: string): Promise<CycleSettings> {
     .where(eq(cycleSettings.userId, userId))
     .limit(1);
   return {
+    moodCheckInsEnabled: row?.moodCheckInsEnabled ?? true,
+    periodCheckInsEnabled: row?.periodCheckInsEnabled ?? true,
     cycleLength: row?.cycleLength ?? CYCLE_LIMITS.cycleLength.default,
     periodLength: row?.periodLength ?? CYCLE_LIMITS.periodLength.default,
     lutealLength: row?.lutealLength ?? CYCLE_LIMITS.lutealLength.default,
@@ -139,14 +141,23 @@ const SETTING_LABELS = {
   lutealLength: "Luteal phase length",
 } as const;
 
-/** Saves the lengths given; the others stay as they are. */
+/** Updates only the supplied settings, including on concurrent partial saves. */
 export async function saveCycleSettings(
   userId: string,
   settings: Partial<CycleSettings>,
 ): Promise<CycleResult<{ settings: CycleSettings }>> {
   const current = await getCycleSettings(userId);
-  const next = { ...current };
-  for (const key of Object.keys(SETTING_LABELS) as (keyof CycleSettings)[]) {
+  const patch: Partial<CycleSettings> = {};
+  for (const key of ["moodCheckInsEnabled", "periodCheckInsEnabled"] as const) {
+    if (settings[key] === undefined) continue;
+    if (typeof settings[key] !== "boolean") {
+      return { error: "Choose whether to receive cycle check-ins." };
+    }
+    patch[key] = settings[key];
+  }
+  for (const key of Object.keys(
+    SETTING_LABELS,
+  ) as (keyof typeof SETTING_LABELS)[]) {
     const value = settings[key];
     if (value === undefined) continue;
     const { min, max } = CYCLE_LIMITS[key];
@@ -155,13 +166,31 @@ export async function saveCycleSettings(
         error: `${SETTING_LABELS[key]} must be a whole number from ${min} to ${max} days.`,
       };
     }
-    next[key] = value;
+    patch[key] = value;
   }
-  await db
+  if (!Object.keys(patch).length) return { ok: true, settings: current };
+  const [saved] = await db
     .insert(cycleSettings)
-    .values({ userId, ...next })
-    .onConflictDoUpdate({ target: cycleSettings.userId, set: next });
-  return { ok: true, settings: next };
+    .values({ userId, ...current, ...patch })
+    .onConflictDoUpdate({ target: cycleSettings.userId, set: patch })
+    .returning();
+  const {
+    cycleLength,
+    periodLength,
+    lutealLength,
+    moodCheckInsEnabled,
+    periodCheckInsEnabled,
+  } = saved;
+  return {
+    ok: true,
+    settings: {
+      cycleLength,
+      periodLength,
+      lutealLength,
+      moodCheckInsEnabled,
+      periodCheckInsEnabled,
+    },
+  };
 }
 
 /** The user's periods, newest first. */
@@ -545,13 +574,20 @@ export async function saveDayLog(
 }
 
 /** Everything the Cycle home shows: today, phase, prediction, history. */
-export async function getCycleOverview(userId: string): Promise<CycleOverview> {
+export async function getCycleOverview(
+  userId: string,
+  viewerId?: string,
+): Promise<CycleOverview> {
   const [today, settings, periods] = await Promise.all([
     cycleToday(userId),
     getCycleSettings(userId),
     listPeriods(userId),
   ]);
   const todayLog = await getDayLog(userId, today);
+  if (viewerId !== userId) {
+    delete settings.moodCheckInsEnabled;
+    delete settings.periodCheckInsEnabled;
+  }
   return buildCycleOverview(periods, settings, todayLog, today);
 }
 

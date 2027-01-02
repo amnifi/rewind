@@ -32,7 +32,11 @@ export function vapidPublicKey() {
 }
 
 /** Sends to every live device of the user; resolves to how many took it. */
-export async function sendPush(userId: string, message: PushMessage) {
+export async function sendPush(
+  userId: string,
+  message: PushMessage,
+  ttlSeconds = 60 * 60 * 24,
+) {
   if (!vapidDetails) return 0;
   // Only devices whose session is still live; expired ones are signed out.
   const rows = await db
@@ -57,7 +61,7 @@ export async function sendPush(userId: string, message: PushMessage) {
       try {
         await sendNotification({ endpoint, keys: { p256dh, auth } }, payload, {
           vapidDetails,
-          TTL: 60 * 60 * 24,
+          TTL: ttlSeconds,
         });
         delivered += 1;
       } catch (error) {

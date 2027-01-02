@@ -2,8 +2,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 
-function isValidZone(zone: string | null | undefined): zone is string {
-  if (!zone) return false;
+export function isValidZone(zone: string | null | undefined): zone is string {
+  if (typeof zone !== "string" || !zone || zone.length > 100) return false;
   try {
     new Intl.DateTimeFormat("en", { timeZone: zone });
     return true;
@@ -33,18 +33,15 @@ export function nextTimeZone(
   return isValidZone(incoming) && incoming !== current ? incoming : null;
 }
 
-/**
- * Server-only: the user's zone follows the latest reminder, so a move to
- * another zone is picked up by the next reminder made or repeated there.
- * Invalid zones are ignored.
- */
+/** Follow the latest device used for Cycle, push registration or reminders. */
 export async function updateTimeZone(userId: string, zone: string) {
-  if (!isValidZone(zone)) return;
+  if (!isValidZone(zone)) return false;
   const [row] = await db
     .select({ timeZone: user.timeZone })
     .from(user)
     .where(eq(user.id, userId));
   const next = nextTimeZone(row?.timeZone ?? null, zone);
-  if (next)
-    await db.update(user).set({ timeZone: next }).where(eq(user.id, userId));
+  if (!next) return false;
+  await db.update(user).set({ timeZone: next }).where(eq(user.id, userId));
+  return true;
 }

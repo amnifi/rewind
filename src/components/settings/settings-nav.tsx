@@ -4,11 +4,8 @@ import { ChevronLeftIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  adminItems,
-  type NavItem,
-  settingsItems,
-} from "@/components/app/nav-config";
+import { adminItems, type NavItem } from "@/components/app/nav-config";
+import { useSettingsItems } from "@/components/app/use-nav";
 import type { Tone } from "@/components/brand/tone";
 import { SettingsLinkRow } from "@/components/settings/settings-panels";
 import { cn } from "@/lib/utils";
@@ -18,6 +15,7 @@ const SETTINGS_HUB = "/app/settings";
 /** Tile colours for the Settings pages in the phone hub list. */
 const pageTones: Record<string, Tone> = {
   "/app/settings/account": "info",
+  "/app/settings/cycle": "pink",
   "/app/settings/ai": "violet",
   "/app/settings/team": "indigo",
   "/app/settings/backup": "success",
@@ -25,7 +23,7 @@ const pageTones: Record<string, Tone> = {
 
 /**
  * How the Settings pages are reached. From `md` up: a segmented control
- * (General, Account, AI, Team, Backup) above the page, beside the app's
+ * (General, Account, Cycle, AI, Team, Backup) above the page, beside the app's
  * sidebar. On phones the hub lists the pages (`SettingsHubList`) and every
  * other page opens with a back button to it, like iOS Settings.
  */
@@ -46,7 +44,7 @@ export function SettingsNav() {
       )}
       <SegmentedNav
         label="Settings"
-        items={settingsItems}
+        items={useSettingsItems()}
         className="max-md:hidden"
       />
     </>
@@ -61,7 +59,7 @@ export function SettingsHubList() {
   return (
     <nav aria-label="Settings pages" className="md:hidden">
       <ul className="flex flex-col divide-y divide-foreground/7 overflow-hidden rounded-3xl bg-muted">
-        {settingsItems
+        {useSettingsItems()
           .filter((item) => item.href !== SETTINGS_HUB)
           .map((item) => (
             <li key={item.href}>
@@ -69,7 +67,7 @@ export function SettingsHubList() {
                 href={item.href}
                 icon={item.icon}
                 tone={pageTones[item.href] ?? "brand"}
-                label={item.label}
+                label={item.shortLabel ?? item.label}
               />
             </li>
           ))}
@@ -137,7 +135,7 @@ function SegmentedNav({
                   active ? "text-primary" : "text-muted-foreground",
                 )}
               />
-              <span className="relative">{item.label}</span>
+              <span className="relative">{item.shortLabel ?? item.label}</span>
             </Link>
           );
         })}

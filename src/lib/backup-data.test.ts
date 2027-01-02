@@ -48,6 +48,28 @@ test("cycle periods, day logs and settings read back from a backup", () => {
   assert.equal(data.cycleSettings?.cycleLength, 30);
 });
 
+test("cycle check-in opt-out survives backup and older backups omit the preference", () => {
+  const lengths = { cycleLength: 30, periodLength: 4, lutealLength: 13 };
+  for (const checkInsEnabled of [false, true, undefined]) {
+    const data = readBackupArchive(
+      archive({ cycleSettings: { ...lengths, checkInsEnabled } }),
+    );
+    assert.equal(data.cycleSettings?.moodCheckInsEnabled, checkInsEnabled);
+    assert.equal(data.cycleSettings?.periodCheckInsEnabled, checkInsEnabled);
+  }
+  for (const moodCheckInsEnabled of [true, false]) {
+    const cycleSettings = {
+      ...lengths,
+      moodCheckInsEnabled,
+      periodCheckInsEnabled: !moodCheckInsEnabled,
+    };
+    assert.deepEqual(
+      readBackupArchive(archive({ cycleSettings })).cycleSettings,
+      cycleSettings,
+    );
+  }
+});
+
 test("an edited backup with bad cycle data is refused", () => {
   const badFlow = {
     date: "2025-01-02",

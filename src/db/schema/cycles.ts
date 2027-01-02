@@ -94,6 +94,12 @@ export const cycleSettings = pgTable("cycle_settings", {
     .references(() => user.id, { onDelete: "cascade" }),
   cycleLength: integer("cycle_length").notNull(),
   periodLength: integer("period_length").notNull(),
+  moodCheckInsEnabled: boolean("mood_check_ins_enabled")
+    .default(true)
+    .notNull(),
+  periodCheckInsEnabled: boolean("period_check_ins_enabled")
+    .default(true)
+    .notNull(),
   lutealLength: integer("luteal_length").notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
@@ -138,3 +144,14 @@ export const cycleShare = pgTable(
     index("cycle_share_granteeId_idx").on(table.granteeId),
   ],
 );
+
+/** One delivery cursor per owner, shared by all app server instances. */
+export const cycleCheckIn = pgTable("cycle_check_in", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  day: date("day", { mode: "string" }).notNull(),
+  slot: integer("slot").notNull(),
+  attempts: integer("attempts").notNull().default(1),
+  retryAt: timestamp("retry_at", { withTimezone: true }),
+});
