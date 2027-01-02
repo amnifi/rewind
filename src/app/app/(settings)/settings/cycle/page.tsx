@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { CycleShareMenu } from "@/components/cycles/cycle-share-menu";
 import { CycleSettingsForm } from "@/components/settings/cycle-settings";
 import {
   SettingsSection,
@@ -18,7 +18,7 @@ export default function CycleSettingsPage() {
     <div className="flex w-full min-w-0 flex-col gap-7 sm:gap-8">
       <SettingsTitle
         title="Cycle"
-        description="Manage your check-ins and the lengths used for cycle predictions."
+        description="Manage your cycle preferences and shared notifications."
       />
       <Suspense fallback={<CycleSettingsSkeleton />}>
         <PersonalSettings />
@@ -29,10 +29,47 @@ export default function CycleSettingsPage() {
 
 async function PersonalSettings() {
   const user = await getCurrentUser();
-  if (!(await getCycleHome(user.id)).ownTracking) redirect("/app/settings");
-  const settings = await getCycleSettings(user.id);
+  const { ownTracking, sharedWithMe } = await getCycleHome(user.id);
+  const settings = ownTracking ? await getCycleSettings(user.id) : null;
   return (
-    <CycleSettingsForm key={JSON.stringify(settings)} settings={settings} />
+    <>
+      {settings && (
+        <CycleSettingsForm key={JSON.stringify(settings)} settings={settings} />
+      )}
+      {sharedWithMe.length > 0 ? (
+        <SettingsSection
+          title="Shared with you"
+          description="Use the options menu to change alerts for periods starting and ending."
+        >
+          <ul className="divide-y divide-foreground/7 rounded-3xl bg-muted">
+            {sharedWithMe.map((share) => (
+              <li key={share.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[0.9375rem] font-semibold">
+                    {share.owner.name}
+                  </p>
+                  <p className="text-[0.8125rem] text-muted-foreground">
+                    {!share.notify
+                      ? "Notifications disabled by the owner"
+                      : share.muted
+                        ? "Notifications off"
+                        : "Notifications on"}
+                  </p>
+                </div>
+                <CycleShareMenu share={share} ownerName={share.owner.name} />
+              </li>
+            ))}
+          </ul>
+        </SettingsSection>
+      ) : !settings ? (
+        <SettingsSection title="Shared with you">
+          <p className="rounded-3xl bg-muted p-4 text-sm text-muted-foreground">
+            No one has shared a cycle with you yet. When someone does, you can
+            manage their period alerts here.
+          </p>
+        </SettingsSection>
+      ) : null}
+    </>
   );
 }
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { presenceHeartbeat } from "@/app/app/presence-actions";
 import { HEARTBEAT_MS } from "@/lib/presence-time";
+import { pollPresence } from "./poll-presence";
 
 /**
  * Tells the server this person is here while the app is open and visible.
@@ -14,7 +14,7 @@ export function PresenceHeartbeat() {
 
     function beat() {
       if (document.visibilityState !== "visible" || !navigator.onLine) return;
-      presenceHeartbeat().catch(() => {});
+      pollPresence({ kind: "heartbeat" }).catch(() => {});
     }
 
     function sync() {

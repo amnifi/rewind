@@ -11,11 +11,11 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
-import { teamPresenceAction } from "@/app/app/presence-actions";
 import { useInBrowser } from "@/components/ago";
 import { ChoiceSelect } from "@/components/app/choice-select";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import { failureText, InlineError } from "@/components/app/inline-error";
+import { pollPresence } from "@/components/app/poll-presence";
 import {
   PresenceStatus,
   usePresenceOnline,
@@ -365,7 +365,7 @@ function useTeamPresence(organizationId: string, members: MemberRow[]) {
     let timer: ReturnType<typeof setInterval> | undefined;
 
     function refresh() {
-      teamPresenceAction(organizationId)
+      pollPresence({ kind: "team", organizationId })
         .then((presence) => {
           if (!cancelled && presence) setLive({ key, presence });
         })

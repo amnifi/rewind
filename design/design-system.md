@@ -399,7 +399,7 @@ page fades out and the new one rises in.
 in `settings-nav.tsx`). From `md` up, a Mac-style segmented control (soft
 `bg-muted` track, white sliding thumb with a hairline, the page's icon in
 violet) sits above every Settings page. On phones the hub's large title reads
-"Settings" and lists Account, Cycle (when tracking your own cycle), AI, Team and Backup as an iOS grouped list with
+"Settings" and lists Account, Cycle, AI, Team and Backup as an iOS grouped list with
 chevrons, then the General groups (Appearance, App, Revision); every other
 page opens with a violet "‹ Settings" back button. Pages:
 
@@ -407,10 +407,14 @@ page opens with a violet "‹ Settings" back button. Pages:
 | --- | --- |
 | General (Appearance, App, Revision) | `/app/settings` |
 | Account (profile, about you: optional private gender, online status, email, password, sessions, connections, API keys) | `/app/settings/account` |
-| Cycle (personal notifications and typical lengths, only when tracking your own cycle) | `/app/settings/cycle` |
+| Cycle (personal check-ins and typical lengths for owners, shared alert options for recipients) | `/app/settings/cycle` |
 | AI | `/app/settings/ai` |
 | Team | `/app/settings/team` |
 | Backup | `/app/settings/backup` |
+
+Settings › Cycle is available to every signed-in account. Shared cycles show the owner’s name, alert status and the same options menu as the Cycle person tile. Accounts without personal tracking or shares see an explanation of where shared alerts will appear.
+
+When a visible page detects a newer deployment during presence polling, a single update toast offers Reload. Reloading is manual so the person can copy any unsaved changes first.
 
 **Admin** is its own area at `/app/admin` (`src/app/app/admin/layout.tsx`),
 apart from personal Settings and only for users with the app-wide `admin`

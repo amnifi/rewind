@@ -21,9 +21,10 @@ import {
 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { getUsersPresence, updateUserVerified } from "@/app/app/admin/actions";
+import { updateUserVerified } from "@/app/app/admin/actions";
 import { ChoiceSelect } from "@/components/app/choice-select";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
+import { pollPresence } from "@/components/app/poll-presence";
 import {
   PresenceStatus,
   usePresenceOnline,
@@ -188,9 +189,9 @@ export function UsersAdmin({ currentUserId }: { currentUserId: string }) {
     if (!userIds) return;
     let cancelled = false;
     const refresh = () =>
-      getUsersPresence(userIds.split(","))
+      pollPresence({ kind: "admin", userIds: userIds.split(",") })
         .then((next) => {
-          if (!cancelled) setPresence(next);
+          if (!cancelled && next) setPresence(next);
         })
         .catch(() => {});
     refresh();

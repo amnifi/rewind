@@ -43,8 +43,6 @@ export type NavItem = {
   adminOnly?: boolean;
   /** Only shown when the Cycle section is available to the user. */
   cycleOnly?: boolean;
-  /** Personal settings are unavailable to shared-only viewers. */
-  ownCycleOnly?: boolean;
 };
 
 /** A count on a rail icon, e.g. open reminders, in the section's colour. */
@@ -167,7 +165,6 @@ export const settingsItems: NavItem[] = [
     label: "Cycle settings",
     shortLabel: "Cycle",
     icon: DropletIcon,
-    ownCycleOnly: true,
     match: (pathname) => pathname === "/app/settings/cycle",
   },
   {

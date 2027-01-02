@@ -4,8 +4,11 @@ import { ChevronLeftIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { adminItems, type NavItem } from "@/components/app/nav-config";
-import { useSettingsItems } from "@/components/app/use-nav";
+import {
+  adminItems,
+  type NavItem,
+  settingsItems,
+} from "@/components/app/nav-config";
 import type { Tone } from "@/components/brand/tone";
 import { SettingsLinkRow } from "@/components/settings/settings-panels";
 import { cn } from "@/lib/utils";
@@ -44,7 +47,7 @@ export function SettingsNav() {
       )}
       <SegmentedNav
         label="Settings"
-        items={useSettingsItems()}
+        items={settingsItems}
         className="max-md:hidden"
       />
     </>
@@ -59,7 +62,7 @@ export function SettingsHubList() {
   return (
     <nav aria-label="Settings pages" className="md:hidden">
       <ul className="flex flex-col divide-y divide-foreground/7 overflow-hidden rounded-3xl bg-muted">
-        {useSettingsItems()
+        {settingsItems
           .filter((item) => item.href !== SETTINGS_HUB)
           .map((item) => (
             <li key={item.href}>
