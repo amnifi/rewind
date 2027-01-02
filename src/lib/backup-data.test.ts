@@ -3,20 +3,12 @@ import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
 import {
   periodsToRestore,
-  REMINDER_RESTORE_COLUMNS,
   readBackupArchive,
   readImportFile,
 } from "./backup-data";
 
-test("a restore overwrites the Notes link titles along with the ids", () => {
-  const restored: readonly string[] = REMINDER_RESTORE_COLUMNS;
-  for (const column of ["note_id", "note_title", "doc_id", "doc_title"]) {
-    assert.ok(restored.includes(column), `${column} is restored on conflict`);
-  }
-});
-
 const base = {
-  format: "notes-backup",
+  format: "rewind-backup",
   version: 1,
   reminders: [],
   occurrences: [],
@@ -54,6 +46,28 @@ test("cycle periods, day logs and settings read back from a backup", () => {
   assert.equal(data.cyclePeriods?.[0].startDate, "2025-01-01");
   assert.equal(data.cycleDayLogs?.[0].flow, "heavy");
   assert.equal(data.cycleSettings?.cycleLength, 30);
+});
+
+test("cycle check-in opt-out survives backup and older backups omit the preference", () => {
+  const lengths = { cycleLength: 30, periodLength: 4, lutealLength: 13 };
+  for (const checkInsEnabled of [false, true, undefined]) {
+    const data = readBackupArchive(
+      archive({ cycleSettings: { ...lengths, checkInsEnabled } }),
+    );
+    assert.equal(data.cycleSettings?.moodCheckInsEnabled, checkInsEnabled);
+    assert.equal(data.cycleSettings?.periodCheckInsEnabled, checkInsEnabled);
+  }
+  for (const moodCheckInsEnabled of [true, false]) {
+    const cycleSettings = {
+      ...lengths,
+      moodCheckInsEnabled,
+      periodCheckInsEnabled: !moodCheckInsEnabled,
+    };
+    assert.deepEqual(
+      readBackupArchive(archive({ cycleSettings })).cycleSettings,
+      cycleSettings,
+    );
+  }
 });
 
 test("an edited backup with bad cycle data is refused", () => {
@@ -185,8 +199,6 @@ const reminderRow = (repeat: unknown) => ({
   organizationId: null,
   title: "Water the plants",
   notes: "",
-  noteId: null,
-  docId: null,
   avatar: null,
   avatarColor: null,
   dueAt: "2026-12-16T09:00:00.000Z",
@@ -200,6 +212,32 @@ const reminderRow = (repeat: unknown) => ({
   remind: true,
   position: 0,
   createdAt: null,
+});
+
+test("legacy backups keep revision notes and discard external links", () => {
+  const legacy = {
+    format: "notes-backup",
+    reminders: [
+      {
+        ...reminderRow(null),
+        notes: "Keep this text",
+        noteId: "n1",
+        noteTitle: "Old note",
+        docId: "d1",
+        docTitle: "Old document",
+      },
+    ],
+  };
+  const expected = { ...reminderRow(null), notes: "Keep this text" };
+  const current = readBackupArchive(archive({ reminders: [expected] }));
+  assert.deepEqual(
+    readBackupArchive(archive(legacy)).reminders,
+    current.reminders,
+  );
+  const result = readImportFile(json({ ...base, ...legacy }));
+  assert.ok("data" in result);
+  assert.deepEqual(result.data.reminders, current.reminders);
+  assert.equal(result.data.reminders[0].notes, expected.notes);
 });
 
 test("an import checks a series' repeat rule the way the app saves one", () => {

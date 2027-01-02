@@ -1,6 +1,5 @@
 import { and, desc, eq, gt } from "drizzle-orm";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { Suspense } from "react";
 import { SignOutButton } from "@/components/app/sign-out-button";
 import { PresenceSettings } from "@/components/profile/presence-settings";
@@ -12,6 +11,7 @@ import {
   PasswordForm,
   ProfileForm,
   SessionList,
+  SetPasswordLink,
 } from "@/components/profile/profile-forms";
 import { ApiKeys } from "@/components/settings/api-keys";
 import { Connections } from "@/components/settings/connections";
@@ -25,9 +25,9 @@ import { db } from "@/db";
 import { session as sessionTable } from "@/db/schema";
 import { listApiKeys, MAX_API_KEYS } from "@/lib/api-keys";
 import { isGoogleEnabled } from "@/lib/app-settings";
-import { auth, mcpResource } from "@/lib/auth";
+import { mcpResource } from "@/lib/auth";
 import { listConnections } from "@/lib/connections";
-import { notesSignInEnabled } from "@/lib/notes-oauth";
+import { loginMethods } from "@/lib/login-methods";
 import { getShowOnline } from "@/lib/presence";
 import { getCurrentSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -51,10 +51,9 @@ export default function ProfilePage() {
 
 async function Profile() {
   const { user, session } = await getCurrentSession();
-  const requestHeaders = await headers();
   // Read sessions directly: auth.api.listSessions requires a "fresh" session
   // (signed in within freshAge) and throws for anyone signed in longer.
-  const [sessions, accounts, connections, apiKeys, showOnline] =
+  const [sessions, { google, hasPassword }, connections, apiKeys, showOnline] =
     await Promise.all([
       db
         .select()
@@ -66,17 +65,11 @@ async function Profile() {
           ),
         )
         .orderBy(desc(sessionTable.updatedAt)),
-      auth.api.listUserAccounts({ headers: requestHeaders }),
+      loginMethods(user.id),
       listConnections(user.id),
       listApiKeys(user.id),
       getShowOnline(user.id),
     ]);
-  const hasPassword = accounts.some(
-    (account) => account.providerId === "credential",
-  );
-  const google = accounts.find((account) => account.providerId === "google");
-  const notes = accounts.find((account) => account.providerId === "notes");
-
   return (
     <>
       <SettingsSection
@@ -109,32 +102,25 @@ async function Profile() {
         <EmailForm email={user.email} verified={user.emailVerified} />
       </SettingsSection>
 
-      {hasPassword ? (
-        <SettingsSection
-          title="Password"
-          description="Use at least 8 characters."
-        >
-          <PasswordForm />
-        </SettingsSection>
-      ) : null}
+      <SettingsSection
+        title="Password"
+        description={
+          hasPassword
+            ? "Use at least 8 characters."
+            : "Get an email link to add password sign-in to this account."
+        }
+      >
+        {hasPassword ? <PasswordForm /> : <SetPasswordLink />}
+      </SettingsSection>
 
-      {isGoogleEnabled() || google || notesSignInEnabled || notes ? (
+      {isGoogleEnabled() || google ? (
         <SettingsSection
           title="Connected accounts"
           description="Other ways to sign in to this account."
         >
           <ConnectedAccounts
-            google={
-              isGoogleEnabled() || google
-                ? { account: google ? { id: google.id } : null }
-                : null
-            }
-            notes={
-              notesSignInEnabled || notes
-                ? { account: notes ? { id: notes.id } : null }
-                : null
-            }
-            canDisconnect={accounts.length > 1}
+            google={google ? { id: google } : null}
+            canDisconnect={hasPassword}
           />
         </SettingsSection>
       ) : null}

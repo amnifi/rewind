@@ -9,7 +9,6 @@ import {
   isSignupEnabled,
   turnstileSiteKey,
 } from "@/lib/app-settings";
-import { notesSignInEnabled } from "@/lib/notes-oauth";
 
 export const metadata: Metadata = { title: "Log in" };
 
@@ -32,7 +31,6 @@ async function Login() {
       turnstileSiteKey={turnstileSiteKey()}
       signupEnabled={await isSignupEnabled()}
       googleEnabled={isGoogleEnabled()}
-      notesEnabled={notesSignInEnabled}
     />
   );
 }

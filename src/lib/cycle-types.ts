@@ -86,7 +86,25 @@ export type CycleSettings = {
   cycleLength: number;
   periodLength: number;
   lutealLength: number;
+  /** Owner only. Omitted from shared overviews. */
+  moodCheckInsEnabled?: boolean;
+  periodCheckInsEnabled?: boolean;
 };
+
+/** Send only edits so saving one field preserves changes from other devices. */
+export function changedCycleSettings(
+  initial: CycleSettings,
+  draft: Required<CycleSettings>,
+): Partial<CycleSettings> {
+  const changes: Partial<CycleSettings> = {};
+  for (const key of ["cycleLength", "periodLength", "lutealLength"] as const) {
+    if (draft[key] !== initial[key]) changes[key] = draft[key];
+  }
+  for (const key of ["moodCheckInsEnabled", "periodCheckInsEnabled"] as const) {
+    if (draft[key] !== (initial[key] ?? true)) changes[key] = draft[key];
+  }
+  return changes;
+}
 
 export type CyclePrediction = {
   /** The most likely first day of the next period. */

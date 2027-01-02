@@ -2,12 +2,7 @@
 
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import { addDays, addMinutes, set, startOfMinute } from "date-fns";
-import {
-  AlarmClockIcon,
-  CheckIcon,
-  FileTextIcon,
-  StickyNoteIcon,
-} from "lucide-react";
+import { AlarmClockIcon, CheckIcon } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   type FormEvent,
@@ -21,7 +16,7 @@ import {
   snoozeReminderUntil,
 } from "@/app/app/reminders/actions";
 import { failureText, InlineError } from "@/components/app/inline-error";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -39,7 +34,6 @@ import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/toast";
 import { useDateFormat } from "@/components/use-date-format";
 import { useNow } from "@/hooks/use-now";
-import { notesLinkUrl } from "@/lib/notes-link";
 import type { SnoozeTarget } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import { DEFAULT_HOUR, formatDue, parseReminder } from "./parse";
@@ -96,10 +90,7 @@ function presetsOf(now: Date) {
 export function SnoozeSheet({
   target,
   requested,
-  notesUrl,
 }: {
-  /** The Notes origin, to open a note or doc in; null when unset. */
-  notesUrl: string | null;
   /** The reminder from `?snooze=`; null when it's gone or done. */
   target: SnoozeTarget | null;
   /** `?snooze=` was set, whether or not it found a reminder. */
@@ -132,12 +123,7 @@ export function SnoozeSheet({
     if (!next) close();
   };
   const body = target ? (
-    <SnoozeForm
-      key={target.id}
-      target={target}
-      notesUrl={notesUrl}
-      onDone={close}
-    />
+    <SnoozeForm key={target.id} target={target} onDone={close} />
   ) : null;
   const description = "Pick when it comes back, or check it off.";
 
@@ -183,11 +169,9 @@ export function SnoozeSheet({
 
 function SnoozeForm({
   target,
-  notesUrl,
   onDone,
 }: {
   target: SnoozeTarget;
-  notesUrl: string | null;
   onDone: () => void;
 }) {
   const f = useDateFormat();
@@ -250,18 +234,6 @@ function SnoozeForm({
     }
     snooze(typed, now);
   }
-
-  const noteHref = target.noteId
-    ? notesLinkUrl(notesUrl, "note", target.noteId)
-    : null;
-  const docHref = target.docId
-    ? notesLinkUrl(notesUrl, "doc", target.docId)
-    : null;
-  const link = noteHref
-    ? { href: noteHref, label: "Open note", Icon: StickyNoteIcon }
-    : docHref
-      ? { href: docHref, label: "Open doc", Icon: FileTextIcon }
-      : null;
 
   return (
     <div className="flex flex-col gap-5">
@@ -328,20 +300,7 @@ function SnoozeForm({
       <div id="snooze-error">
         <InlineError message={error} />
       </div>
-      <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-between">
-        {link ? (
-          <a
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(buttonVariants({ variant: "ghost" }), "max-sm:h-10")}
-          >
-            <link.Icon data-icon="inline-start" />
-            {link.label}
-          </a>
-        ) : (
-          <span />
-        )}
+      <div className="flex flex-col border-t pt-4 sm:flex-row sm:justify-end">
         <Button
           type="button"
           variant="outline"

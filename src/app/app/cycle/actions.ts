@@ -5,6 +5,7 @@ import { RedirectType, redirect } from "next/navigation";
 import { z } from "zod";
 import { isIsoDate, isIsoMonth } from "@/lib/cycle-predict";
 import {
+  getCycleHome,
   removeCycleShare,
   requireCycleAccess,
   setCycleShareMuted,
@@ -33,7 +34,8 @@ import {
   saveCycleSettings,
   saveDayLog,
 } from "@/lib/cycles";
-import { getCurrentUser } from "@/lib/session";
+import { getCurrentSession, getCurrentUser } from "@/lib/session";
+import { updateTimeZone } from "@/lib/time-zone";
 
 // Cycle data is private health data, whichever space is open: actions work on
 // the signed-in user's own rows, or on another owner's when `ownerId` names
@@ -80,6 +82,8 @@ const dayLogSchema = z.object({
 });
 
 const settingsSchema = z.object({
+  moodCheckInsEnabled: z.boolean().optional(),
+  periodCheckInsEnabled: z.boolean().optional(),
   cycleLength: lengthSchema("cycleLength").optional(),
   periodLength: lengthSchema("periodLength").optional(),
   lutealLength: lengthSchema("lutealLength").optional(),
@@ -208,11 +212,20 @@ export async function saveDayLogAction(
   );
 }
 
-/** Saves the typical lengths given; owner only, never on a shared cycle. */
+/** Refresh today's date when this device changes the signed-in user's zone. */
+export async function syncCycleTimeZone(zone: string) {
+  const { user, session } = await getCurrentSession();
+  if (!session.impersonatedBy && (await updateTimeZone(user.id, zone)))
+    refresh();
+}
+
+/** Saves lengths and check-in preferences; owner only, never on a shared cycle. */
 export async function saveCycleSettingsAction(
   settings: z.input<typeof settingsSchema>,
 ) {
   const user = await getCurrentUser();
+  if (!(await getCycleHome(user.id)).ownTracking)
+    return { error: "Cycle settings are unavailable for this account." };
   const parsed = settingsSchema.safeParse(settings);
   if (!parsed.success) return invalid(parsed.error);
   return done(await saveCycleSettings(user.id, parsed.data));

@@ -32,19 +32,14 @@ import { readZipEntry, ZipTooLargeError } from "@/lib/zip";
  * what's in Trash and whether it was there, and categories. Trash is in
  * `backup.json` only, not in the readable file. Cycle data (periods, day logs
  * and settings; private health data, never tied to a space) is covered too,
- * and also readable as `Cycle.json`; backups made before it restore without. Archives made by the Notes app
- * also hold notes, docs and pins; a restore ignores those.
+ * and also readable as `Cycle.json`; backups made before it restore without.
  */
 
 /** Reminder columns a restore overwrites when the reminder already exists. */
-export const REMINDER_RESTORE_COLUMNS = [
+const REMINDER_RESTORE_COLUMNS = [
   "organization_id",
   "title",
   "notes",
-  "note_id",
-  "note_title",
-  "doc_id",
-  "doc_title",
   "avatar",
   "avatar_color",
   "due_at",
@@ -60,8 +55,8 @@ export const REMINDER_RESTORE_COLUMNS = [
   "deleted_at",
 ] as const;
 
-// Kept from Notes so its archives still restore; new archives use it too.
-const FORMAT = "notes-backup";
+const FORMAT = "rewind-backup";
+const backupFormat = z.enum([FORMAT, "notes-backup"]);
 const VERSION = 1;
 const DATA_FILE = "backup.json";
 /** Most a backup's `backup.json` may unpack to. */
@@ -104,10 +99,6 @@ async function snapshot(userId: string) {
       organizationId: r.organizationId,
       title: r.title,
       notes: r.notes,
-      noteId: r.noteId,
-      noteTitle: r.noteTitle,
-      docId: r.docId,
-      docTitle: r.docTitle,
       avatar: r.avatar,
       avatarColor: r.avatarColor,
       dueAt: iso(r.dueAt),
@@ -160,6 +151,8 @@ async function snapshot(userId: string) {
     })),
     cycleSettings: cycleConfig
       ? {
+          moodCheckInsEnabled: cycleConfig.moodCheckInsEnabled,
+          periodCheckInsEnabled: cycleConfig.periodCheckInsEnabled,
           cycleLength: cycleConfig.cycleLength,
           periodLength: cycleConfig.periodLength,
           lutealLength: cycleConfig.lutealLength,
@@ -172,7 +165,7 @@ type Snapshot = Awaited<ReturnType<typeof snapshot>>;
 
 /**
  * The reminders in plain words for people (and other apps): repeat rules
- * spelled out, categories and linked pages by their cached title, times as
+ * spelled out, categories by name, times as
  * ISO with the offset. Changed times of a series are listed under it.
  */
 function readableReminders(data: Snapshot) {
@@ -192,8 +185,6 @@ function readableReminders(data: Snapshot) {
       categories: data.itemCategories
         .filter((l) => l.reminderId === r.id)
         .flatMap((l) => categoryName.get(l.categoryId) ?? []),
-      note: r.noteId ? r.noteTitle : null,
-      doc: r.docId ? r.docTitle : null,
       changedTimes: data.occurrences
         .filter((o) => o.reminderId === r.id)
         .map((o) => ({
@@ -282,7 +273,7 @@ const cycleLength = (limit: { min: number; max: number }) =>
   z.number().int().min(limit.min).max(limit.max);
 
 const backupSchema = z.object({
-  format: z.literal(FORMAT),
+  format: backupFormat,
   version: z.literal(VERSION),
   reminders: z.array(
     z.object({
@@ -290,11 +281,6 @@ const backupSchema = z.object({
       organizationId: id.nullable(),
       title: z.string(),
       notes: z.string(),
-      noteId: id.nullable(),
-      // Archives from before cached titles restore with none.
-      noteTitle: z.string().nullable().default(null),
-      docId: id.nullable(),
-      docTitle: z.string().nullable().default(null),
       avatar: z.string().nullable(),
       avatarColor: z.string().nullable(),
       dueAt: date,
@@ -364,10 +350,22 @@ const backupSchema = z.object({
     .optional(),
   cycleSettings: z
     .object({
+      checkInsEnabled: z.boolean().optional(),
+      moodCheckInsEnabled: z.boolean().optional(),
+      periodCheckInsEnabled: z.boolean().optional(),
       cycleLength: cycleLength(CYCLE_LIMITS.cycleLength),
       periodLength: cycleLength(CYCLE_LIMITS.periodLength),
       lutealLength: cycleLength(CYCLE_LIMITS.lutealLength),
     })
+    .transform(({ checkInsEnabled, ...settings }) =>
+      checkInsEnabled === undefined
+        ? settings
+        : {
+            moodCheckInsEnabled: checkInsEnabled,
+            periodCheckInsEnabled: checkInsEnabled,
+            ...settings,
+          },
+    )
     .nullable()
     .optional(),
 });
@@ -503,7 +501,7 @@ export function readImportFile(
       typeof json === "object" &&
       json !== null &&
       "format" in json &&
-      json.format === FORMAT;
+      backupFormat.safeParse(json.format).success;
     if (isBackup) {
       const parsed = backupSchema.safeParse(json);
       if (!parsed.success) return { error: damaged(parsed.error) };
@@ -672,7 +670,7 @@ export async function restoreBackup(
     const space = (orgId: string | null) =>
       orgId && teams.has(orgId) ? orgId : null;
 
-    // Reminders. Their note and doc links are plain references to Notes.
+    // Reminders.
     const reminderIds = idMapFor(
       userId,
       data.reminders.map((r) => r.id),
@@ -692,10 +690,6 @@ export async function restoreBackup(
             organizationId: space(r.organizationId),
             title: r.title,
             notes: r.notes,
-            noteId: r.noteId,
-            noteTitle: r.noteId ? r.noteTitle : null,
-            docId: r.docId,
-            docTitle: r.docId ? r.docTitle : null,
             avatar: r.avatar,
             avatarColor: r.avatarColor,
             dueAt: when(r.dueAt),

@@ -12,6 +12,8 @@ test("lasting access can't be set up while impersonating", () => {
     "/host/create",
     "/change-email",
     "/change-password",
+    "/request-password-reset",
+    "/reset-password",
     "/link-social",
     "/organization/invite-member",
   ]) {

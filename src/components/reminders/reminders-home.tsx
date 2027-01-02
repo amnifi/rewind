@@ -61,11 +61,7 @@ import {
 } from "./month-calendar";
 import { formatDue, formatOverdue, seriesLabel } from "./parse";
 import { AVATAR_ICONS, ReminderAvatar } from "./reminder-avatar";
-import {
-  ReminderPanel,
-  type ReminderPanelState,
-  reminderPageOf,
-} from "./reminder-panel";
+import { ReminderPanel, type ReminderPanelState } from "./reminder-panel";
 import { sectionsOf } from "./reminder-sections";
 
 type Tab = "all" | "upcoming" | "completed";
@@ -132,10 +128,7 @@ export function RemindersHome({
   categories,
   home,
   calendar,
-  notesUrl,
 }: {
-  /** The Notes origin, to link notes and docs to; null when unset. */
-  notesUrl: string | null;
   /** Every open reminder; a series as its earliest open time. */
   open: ReminderRow[];
   /** The latest completed ones in the view. */
@@ -535,7 +528,6 @@ export function RemindersHome({
       </CardFailureContext>
 
       <ReminderPanel
-        notesUrl={notesUrl}
         state={panel}
         eyebrow={name}
         onChange={setPanel}
@@ -1102,7 +1094,6 @@ function ReminderCard({
   const failure = useContext(CardFailureContext);
   const done = row.completedAt !== null;
   const progress = done ? null : row.progress;
-  const page = reminderPageOf(row);
   const due = row.dueAt ? new Date(row.dueAt) : null;
   const dueText = done
     ? "Completed"
@@ -1113,12 +1104,7 @@ function ReminderCard({
           ? `Overdue · ${formatOverdue(due, now, f)}`
           : formatDue(due, now, f)
         : "";
-  const place = [
-    row.categories.map((c) => c.name).join(", ") || "Uncategorized",
-    page ? (page.title === "untitled" ? "Untitled" : page.title) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const place = row.categories.map((c) => c.name).join(", ") || "Uncategorized";
   const ring = overdue
     ? "var(--destructive)"
     : (row.categories.find((c) => c.color)?.color ?? "var(--primary)");
@@ -1157,7 +1143,6 @@ function ReminderCard({
           <ReminderAvatar
             avatar={row.avatar}
             color={row.avatarColor}
-            fallback={page?.Icon}
             className={cn(
               "size-8 shrink-0 rounded-xl bg-background text-hue [&_svg]:size-4",
               done && "opacity-50",

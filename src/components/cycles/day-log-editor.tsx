@@ -57,6 +57,7 @@ export function DayLogEditor({
   ownerId,
   onSaved,
   onFill = false,
+  moodFirst = false,
 }: {
   date: IsoDate;
   initialLog: CycleDayLog | null;
@@ -69,6 +70,7 @@ export function DayLogEditor({
   onSaved?: (log: CycleDayLog | null) => void;
   /** Sits on the grouped fill (`bg-muted`): idle chips turn white. */
   onFill?: boolean;
+  moodFirst?: boolean;
 }) {
   const idleChip = onFill
     ? "bg-background text-foreground hover:bg-background/70"
@@ -307,6 +309,39 @@ export function DayLogEditor({
     }
   }
 
+  const moodPicker = (
+    <fieldset disabled={isFuture} className="min-w-0 space-y-2.5">
+      <legend className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
+        Mood
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {MOODS.map((mood) => {
+          const active = draft.mood === mood;
+          return (
+            <button
+              key={mood}
+              type="button"
+              aria-pressed={active}
+              disabled={isFuture}
+              onClick={() => toggleMood(mood)}
+              className={cn(
+                "pressable inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
+                active
+                  ? "bg-primary font-bold text-primary-foreground"
+                  : idleChip,
+              )}
+            >
+              {active ? (
+                <CheckIcon aria-hidden="true" className="size-3.5 shrink-0" />
+              ) : null}
+              <span>{MOOD_LABELS[mood]}</span>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+
   return (
     <div className="flex flex-col gap-5">
       {isFuture ? (
@@ -314,6 +349,8 @@ export function DayLogEditor({
           You can log flow, symptoms and notes once this day arrives.
         </p>
       ) : null}
+
+      {moodFirst ? moodPicker : null}
 
       {/* Flow */}
       <fieldset disabled={isFuture} className="min-w-0 space-y-2.5">
@@ -404,37 +441,7 @@ export function DayLogEditor({
         </div>
       </fieldset>
 
-      {/* Mood */}
-      <fieldset disabled={isFuture} className="min-w-0 space-y-2.5">
-        <legend className="text-xs font-extrabold tracking-wide text-muted-foreground uppercase">
-          Mood
-        </legend>
-        <div className="flex flex-wrap gap-2">
-          {MOODS.map((mood) => {
-            const active = draft.mood === mood;
-            return (
-              <button
-                key={mood}
-                type="button"
-                aria-pressed={active}
-                disabled={isFuture}
-                onClick={() => toggleMood(mood)}
-                className={cn(
-                  "pressable inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/40 disabled:pointer-events-none disabled:opacity-50",
-                  active
-                    ? "bg-primary font-bold text-primary-foreground"
-                    : idleChip,
-                )}
-              >
-                {active ? (
-                  <CheckIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                ) : null}
-                <span>{MOOD_LABELS[mood]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      {moodFirst ? null : moodPicker}
 
       {/* Notes */}
       <div className="space-y-2">

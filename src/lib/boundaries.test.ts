@@ -27,8 +27,9 @@ export const FORBIDDEN: { from: RegExp; importing: RegExp; why: string }[] = [
   },
   {
     from: /^src\/(lib\/reminder[^/]*\.ts|lib\/assistant-reminder-tools\.ts|components\/reminders\/.*)$/,
-    importing: /^@\/(lib\/(notes|docs|doc-access)|db\/schema\/(notes|docs))$/,
-    why: "reminders keep note and doc links as plain ids and cached titles (Task 3)",
+    importing:
+      /^@\/(lib\/(notes(?:-link(?:-server)?|-oauth)?|reminder-links|docs|doc-access)|db\/schema\/(notes|docs))$/,
+    why: "reminders are independent of external notes and documents",
   },
   {
     from: /^src\//,

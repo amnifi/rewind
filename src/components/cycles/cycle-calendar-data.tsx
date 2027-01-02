@@ -41,7 +41,11 @@ export async function CycleCalendarData({
   });
 
   const today = await cycleToday(viewer.ownerId);
-  const month = resolveMonth(params.month, today);
+  const checkIn =
+    viewer.role === "owner" && typeof params.checkin === "string"
+      ? params.checkin
+      : undefined;
+  const month = resolveMonth(checkIn ? undefined : params.month, today);
   const { from, to } = monthBounds(month);
 
   const [monthData, logs, periods] = await Promise.all([
@@ -52,6 +56,8 @@ export async function CycleCalendarData({
 
   return (
     <CycleCalendar
+      key={checkIn}
+      openToday={Boolean(checkIn)}
       monthData={monthData}
       logs={logs}
       periods={periods}

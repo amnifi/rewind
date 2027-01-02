@@ -20,7 +20,11 @@ export function PushSync() {
     navigator.serviceWorker.ready
       .then((registration) => registration.pushManager.getSubscription())
       .then((subscription) => {
-        if (subscription) return savePushSubscription(subscription.toJSON());
+        if (subscription)
+          return savePushSubscription(
+            subscription.toJSON(),
+            Intl.DateTimeFormat().resolvedOptions().timeZone,
+          );
       })
       .catch(() => {});
   }, []);

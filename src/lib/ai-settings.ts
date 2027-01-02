@@ -5,8 +5,7 @@
  * job (text, vision) then names its own provider and model, so
  * text can run on OpenRouter while vision runs on Claude. Pure: the stored
  * jsonb goes through `parseAiSettings`, so a missing row or a hand-edited
- * value reads as something valid. Keys from the Notes app that Rewind has no
- * use for (embeddings, autocomplete, editor features) are ignored.
+ * value reads as something valid. Unused legacy keys (embeddings, autocomplete, editor features) are ignored.
  *
  * API keys are stored only as secretbox envelopes (`lib/secretbox`) and never
  * leave the server. Pages get `AiSettingsView`, which says whether a key is

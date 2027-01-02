@@ -6,7 +6,7 @@ test("model kinds are text and vision only", () => {
   assert.deepEqual([...AI_MODEL_KINDS], ["text", "vision"]);
 });
 
-test("settings stored by the Notes app parse without the dropped keys", () => {
+test("legacy settings parse without the dropped keys", () => {
   const parsed = parseAiSettings({
     models: {
       text: { provider: "anthropic", model: "claude-x" },

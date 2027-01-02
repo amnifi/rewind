@@ -61,11 +61,6 @@ const createSchema = z.object({
   dueAt: z.iso.datetime({ offset: true }).nullable().default(null),
   /** Notify at `dueAt`. Ignored without a time. */
   remind: z.boolean().default(true),
-  noteId: z.string().min(1).nullable().default(null),
-  /** The note's title as the caller knows it; display only. */
-  noteTitle: z.string().max(500).nullable().default(null),
-  docId: z.string().min(1).nullable().default(null),
-  docTitle: z.string().max(500).nullable().default(null),
   avatar: avatarSchema.nullable().default(null),
   avatarColor: avatarColorSchema.nullable().default(null),
   repeat: repeatSchema.nullable().default(null),

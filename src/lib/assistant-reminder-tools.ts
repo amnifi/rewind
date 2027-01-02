@@ -126,11 +126,6 @@ export function reminderTools(
     ...(row.categories.length
       ? { categories: row.categories.map((c) => c.name) }
       : {}),
-    linked: row.note
-      ? { kind: "note", id: row.note.id, title: row.note.title }
-      : row.doc
-        ? { kind: "doc", id: row.doc.id, title: row.doc.title }
-        : null,
   });
 
   function endText(end: RepeatEnd) {

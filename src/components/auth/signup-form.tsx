@@ -10,7 +10,6 @@ import {
   AuthHeader,
   PasswordInput,
 } from "@/components/auth/auth-fields";
-import { ContinueWithNotes } from "@/components/auth/continue-with-notes";
 import {
   AuthDivider,
   GoogleButton,
@@ -37,11 +36,9 @@ import { cn } from "@/lib/utils";
 export function SignupForm({
   turnstileSiteKey,
   googleEnabled,
-  notesEnabled,
 }: {
   turnstileSiteKey: string | null;
   googleEnabled: boolean;
-  notesEnabled: boolean;
 }) {
   const router = useRouter();
   const turnstile = useTurnstile(turnstileSiteKey);
@@ -121,14 +118,9 @@ export function SignupForm({
         title="Create your account"
         description="Start writing in less than a minute."
       />
-      {googleEnabled || notesEnabled ? (
+      {googleEnabled ? (
         <>
-          <div className="flex flex-col gap-2">
-            {googleEnabled ? <GoogleButton signUp onError={setError} /> : null}
-            {notesEnabled ? (
-              <ContinueWithNotes signUp onError={setError} />
-            ) : null}
-          </div>
+          <GoogleButton signUp onError={setError} />
           <AuthDivider />
         </>
       ) : null}

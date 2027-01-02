@@ -24,7 +24,6 @@ import {
   changeItemCategories,
   copyReminderCategories,
 } from "@/lib/categories";
-import { linksOf } from "@/lib/reminder-links";
 import {
   defaultEndFor,
   firstOccurrence,
@@ -77,8 +76,6 @@ export type ReminderRow = {
   progress: { done: number; total: number } | null;
   /** When the series stops; null for a one-off. */
   repeatEnd: RepeatEnd | null;
-  note: { id: string; title: string } | null;
-  doc: { id: string; title: string } | null;
   /** The user's categories on it (a series' times share the series'). */
   categories: Category[];
 };
@@ -153,10 +150,6 @@ const columns = {
   repeatUntil: reminder.repeatUntil,
   repeatCount: reminder.repeatCount,
   seriesRemind: reminder.remind,
-  noteId: reminder.noteId,
-  noteTitle: reminder.noteTitle,
-  docId: reminder.docId,
-  docTitle: reminder.docTitle,
 };
 
 type Listed = {
@@ -173,10 +166,6 @@ type Listed = {
   repeatUntil: Date | null;
   repeatCount: number | null;
   seriesRemind: boolean;
-  noteId: string | null;
-  noteTitle: string | null;
-  docId: string | null;
-  docTitle: string | null;
 };
 
 type Occurrence = typeof reminderOccurrence.$inferSelect;
@@ -224,7 +213,6 @@ function toRow(row: Listed): ReminderRow {
     repeat: null,
     repeatEnd: null,
     progress: null,
-    ...linksOf(row),
     categories: [],
   };
 }
@@ -251,7 +239,6 @@ function occurrenceRow(
     repeat: row.repeat,
     repeatEnd: endOf(row),
     progress: null,
-    ...linksOf(row),
     categories: [],
   };
 }
@@ -759,8 +746,7 @@ export async function armSeries(id: string, after = new Date()) {
 /**
  * Adds a reminder; returns its id and time (a repeat can move the first
  * time onto a day it allows). A repeat ends six months on unless
- * `repeatEnd` says otherwise. Note and doc links are stored as given:
- * ids from Notes plus a cached title (display only, refreshed elsewhere).
+ * `repeatEnd` says otherwise.
  * Shared by the Reminders actions and the assistant.
  */
 export async function addReminder(
@@ -773,12 +759,6 @@ export async function addReminder(
     dueAt: Date | null;
     /** Notify at `dueAt` (each time, for a series). Ignored without a time. */
     remind: boolean;
-    noteId?: string | null;
-    /** The note's title as the caller knows it; display only. */
-    noteTitle?: string | null;
-    docId?: string | null;
-    /** The doc's title as the caller knows it; display only. */
-    docTitle?: string | null;
     /** `icon:<name>` or an emoji; see `isAvatar`. */
     avatar?: string | null;
     /** `#rrggbb`. */
@@ -792,7 +772,7 @@ export async function addReminder(
     categoryIds?: string[];
   },
 ) {
-  const { title, remind, noteId, docId, avatar, avatarColor } = input;
+  const { title, remind, avatar, avatarColor } = input;
   const repeat = input.dueAt ? (input.repeat ?? null) : null;
   const timeZone = input.timeZone ?? "UTC";
   const dueAt =
@@ -806,10 +786,6 @@ export async function addReminder(
       organizationId: space?.id ?? null,
       title,
       notes: input.notes ?? "",
-      noteId: noteId ?? null,
-      noteTitle: noteId ? (input.noteTitle ?? null) : null,
-      docId: docId ?? null,
-      docTitle: docId ? (input.docTitle ?? null) : null,
       avatar: avatar ?? null,
       avatarColor: avatarColor ?? null,
       dueAt,
@@ -1119,10 +1095,6 @@ export async function editReminder(
       notes: notes ?? row.notes,
       dueAt: changes.dueAt === undefined ? occursAt : changes.dueAt,
       remind: alert,
-      noteId: row.noteId,
-      noteTitle: row.noteTitle,
-      docId: row.docId,
-      docTitle: row.docTitle,
       avatar: avatar === undefined ? row.avatar : avatar,
       avatarColor: avatarColor === undefined ? row.avatarColor : avatarColor,
       repeat,
@@ -1324,8 +1296,6 @@ export type SnoozeTarget = {
   id: string;
   title: string;
   dueAt: string | null;
-  noteId: string | null;
-  docId: string | null;
 };
 
 /**
@@ -1361,8 +1331,6 @@ export async function snoozeTarget(
     id: ref,
     title,
     dueAt: dueAt?.toISOString() ?? null,
-    noteId: row.noteId,
-    docId: row.docId,
   };
 }
 

@@ -1,61 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { saveCycleSettingsAction } from "@/app/app/cycle/actions";
 import { InlineError } from "@/components/app/inline-error";
-import { SidePanel } from "@/components/app/side-panel";
 import { NumberInput } from "@/components/reminders/number-input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
-import { CYCLE_LIMITS, type CycleSettings } from "@/lib/cycle-types";
+import {
+  CYCLE_LIMITS,
+  type CycleSettings,
+  changedCycleSettings,
+} from "@/lib/cycle-types";
+import { SettingsSection } from "./settings-panels";
 
-/**
- * Sheet/drawer for typical cycle, period and luteal lengths. Bounded by
- * `CYCLE_LIMITS` and opened from the gear button on Cycle Home.
- */
-export function CycleSettingsSheet({
-  open,
-  settings,
-  onOpenChange,
-}: {
-  open: boolean;
-  settings: CycleSettings;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function CycleSettingsForm({ settings }: { settings: CycleSettings }) {
   const [cycleLength, setCycleLength] = useState(settings.cycleLength);
   const [periodLength, setPeriodLength] = useState(settings.periodLength);
   const [lutealLength, setLutealLength] = useState(settings.lutealLength);
+  const [moodCheckInsEnabled, setMoodCheckInsEnabled] = useState(
+    settings.moodCheckInsEnabled ?? true,
+  );
+  const [periodCheckInsEnabled, setPeriodCheckInsEnabled] = useState(
+    settings.periodCheckInsEnabled ?? true,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    setCycleLength(settings.cycleLength);
-    setPeriodLength(settings.periodLength);
-    setLutealLength(settings.lutealLength);
-    setError(null);
-    setPending(false);
-  }, [open, settings]);
+  const changes = changedCycleSettings(settings, {
+    moodCheckInsEnabled,
+    periodCheckInsEnabled,
+    cycleLength,
+    periodLength,
+    lutealLength,
+  });
+  const canSave = !pending && Object.keys(changes).length > 0;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (pending) return;
+    if (!canSave) return;
     setError(null);
     setPending(true);
     try {
-      const result = await saveCycleSettingsAction({
-        cycleLength,
-        periodLength,
-        lutealLength,
-      });
+      const result = await saveCycleSettingsAction(changes);
       if ("error" in result) {
         setError(result.error);
         return;
       }
-      toast.success("Cycle lengths saved");
-      onOpenChange(false);
+      toast.success("Cycle settings saved");
     } catch {
       setError("Couldn't save settings. Try again.");
     } finally {
@@ -64,20 +58,62 @@ export function CycleSettingsSheet({
   }
 
   return (
-    <SidePanel
-      open={open}
-      onOpenChange={onOpenChange}
-      eyebrow="Cycle"
-      title="Cycle lengths"
-      description="Set your typical cycle, period and luteal phase lengths."
-      className="hue-cycle"
-    >
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5 pt-1">
-        <p className="text-sm text-muted-foreground">
-          Used for estimates until at least two completed cycles are logged, and
-          as the luteal offset for ovulation.
-        </p>
-
+    <form onSubmit={handleSubmit} className="flex flex-col gap-7 sm:gap-8">
+      <SettingsSection title="Notifications">
+        <div className="divide-y divide-foreground/7 rounded-3xl bg-muted">
+          <div className="flex min-h-15 items-center gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <Label
+                htmlFor="mood-check-ins"
+                className="text-[0.9375rem] font-semibold"
+              >
+                Mood notifications
+              </Label>
+              <p
+                id="mood-check-ins-hint"
+                className="text-[0.8125rem]/snug text-muted-foreground"
+              >
+                Get up to three reminders a day until you log your mood.
+              </p>
+            </div>
+            <Switch
+              id="mood-check-ins"
+              aria-describedby="mood-check-ins-hint"
+              checked={moodCheckInsEnabled}
+              onCheckedChange={setMoodCheckInsEnabled}
+              disabled={pending}
+            />
+          </div>
+          <div className="flex min-h-15 items-center gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <Label
+                htmlFor="period-check-ins"
+                className="text-[0.9375rem] font-semibold"
+              >
+                Period notifications
+              </Label>
+              <p
+                id="period-check-ins-hint"
+                className="text-[0.8125rem]/snug text-muted-foreground"
+              >
+                From day four, get a daily reminder to log your flow or mark
+                your period as ended.
+              </p>
+            </div>
+            <Switch
+              id="period-check-ins"
+              aria-describedby="period-check-ins-hint"
+              checked={periodCheckInsEnabled}
+              onCheckedChange={setPeriodCheckInsEnabled}
+              disabled={pending}
+            />
+          </div>
+        </div>
+      </SettingsSection>
+      <SettingsSection
+        title="Typical lengths"
+        description="We use these lengths until you log two complete cycles. Your luteal phase length helps estimate ovulation."
+      >
         <div className="flex flex-col divide-y divide-foreground/7 overflow-hidden rounded-3xl bg-muted">
           <div className="flex min-h-15 items-center gap-3 px-4 py-3">
             <div className="min-w-0 flex-1">
@@ -96,6 +132,7 @@ export function CycleSettingsSheet({
               </p>
             </div>
             <NumberInput
+              disabled={pending}
               id="setting-cycle-length"
               name="cycleLength"
               autoComplete="off"
@@ -127,6 +164,7 @@ export function CycleSettingsSheet({
               </p>
             </div>
             <NumberInput
+              disabled={pending}
               id="setting-period-length"
               name="periodLength"
               autoComplete="off"
@@ -161,6 +199,7 @@ export function CycleSettingsSheet({
               </p>
             </div>
             <NumberInput
+              disabled={pending}
               id="setting-luteal-length"
               name="lutealLength"
               autoComplete="off"
@@ -179,30 +218,19 @@ export function CycleSettingsSheet({
             </span>
           </div>
         </div>
-
+      </SettingsSection>
+      <div className="flex flex-col gap-2">
         <InlineError message={error} />
-
-        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            className="h-12 bg-muted md:h-11"
-            onClick={() => onOpenChange(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            size="lg"
-            className="h-12 md:h-11"
-            disabled={pending}
-          >
-            {pending ? <Spinner data-icon="inline-start" /> : null}
-            Save lengths
-          </Button>
-        </div>
-      </form>
-    </SidePanel>
+        <Button
+          type="submit"
+          size="lg"
+          className="h-12 sm:self-end md:h-11"
+          disabled={!canSave}
+        >
+          {pending ? <Spinner data-icon="inline-start" /> : null}
+          Save settings
+        </Button>
+      </div>
+    </form>
   );
 }

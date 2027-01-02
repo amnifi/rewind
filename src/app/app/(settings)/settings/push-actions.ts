@@ -1,11 +1,14 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { refresh } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
 import { pushSubscription } from "@/db/schema";
 import { sendPush, vapidPublicKey } from "@/lib/push";
 import { getCurrentSession, getCurrentUser } from "@/lib/session";
+
+import { updateTimeZone } from "@/lib/time-zone";
 
 // The server POSTs to whatever endpoint is stored, so only the browsers'
 // push services are accepted; anything else could aim it at internal hosts.
@@ -29,7 +32,7 @@ const subscriptionSchema = z.object({
 });
 
 /** Stores (or moves to the current session) this browser's subscription. */
-export async function savePushSubscription(input: unknown) {
+export async function savePushSubscription(input: unknown, zone?: string) {
   const { user, session } = await getCurrentSession();
   // An admin viewing as someone keeps their own device's notifications.
   if (session.impersonatedBy || !vapidPublicKey()) return false;
@@ -51,6 +54,7 @@ export async function savePushSubscription(input: unknown) {
     .insert(pushSubscription)
     .values({ endpoint, ...owner })
     .onConflictDoUpdate({ target: pushSubscription.endpoint, set: owner });
+  if (zone && (await updateTimeZone(user.id, zone))) refresh();
   return true;
 }
 

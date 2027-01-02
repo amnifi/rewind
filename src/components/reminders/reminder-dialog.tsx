@@ -6,16 +6,10 @@ import {
   ChevronRightIcon,
   PlusIcon,
   RepeatIcon,
-  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
-import {
-  createReminder,
-  deleteReminder,
-  restoreReminder,
-  updateReminder,
-} from "@/app/app/reminders/actions";
+import { createReminder, updateReminder } from "@/app/app/reminders/actions";
 import { ChoiceSelect } from "@/components/app/choice-select";
 import { ConfirmDialog } from "@/components/app/confirm-dialog";
 import {
@@ -26,14 +20,6 @@ import {
 import { failureText, InlineError } from "@/components/app/inline-error";
 import { CategoryField } from "@/components/categories/category-picker";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Drawer,
   DrawerContent,
@@ -66,6 +52,7 @@ import { NumberInput } from "./number-input";
 import {
   browserTimeZone,
   DEFAULT_HOUR,
+  defaultTimeOn,
   formatDue,
   parseReminder,
 } from "./parse";
@@ -80,10 +67,6 @@ export type ReminderDraft = {
   notes?: string;
   dueAt: Date | null;
   remind: boolean;
-  noteId?: string | null;
-  noteTitle?: string | null;
-  docId?: string | null;
-  docTitle?: string | null;
   avatar?: string | null;
   avatarColor?: string | null;
   repeat?: Repeat | null;
@@ -92,7 +75,7 @@ export type ReminderDraft = {
   categories?: Category[];
   /**
    * Set for one time of a series: which times the edit starts out for. The
-   * dialog's toggle switches between this one (no repeat fields), it and
+   * editor's toggle switches between this one (no repeat fields), it and
    * later ones, and the whole series (a new time moves every time by as
    * much).
    */
@@ -135,47 +118,15 @@ export function useDiscardGuard(onClose: () => void) {
   return { dirty, dismiss, finish, dialog };
 }
 
-/**
- * Title, time and alert for one reminder: editing a row on Reminders, or a new
- * one made from a line of a note or doc ("Remind me").
- */
-export function ReminderDialog({
-  draft,
-  onOpenChange,
-}: {
-  /** null keeps the dialog closed. */
-  draft: ReminderDraft | null;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const guard = useDiscardGuard(() => onOpenChange(false));
-  return (
-    <Dialog
-      open={draft !== null}
-      onOpenChange={(open) => {
-        if (open) onOpenChange(true);
-        else guard.dismiss();
-      }}
-    >
-      {/* Capped to the window: a series with notes is taller than a laptop
-      screen, so the form scrolls inside rather than off the page. */}
-      <DialogContent className="hue-reminders max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain">
-        {draft ? (
-          // Keyed so each opening starts from its own values.
-          <ReminderForm
-            key={draft.id ?? "new"}
-            draft={draft}
-            dirtyRef={guard.dirty}
-            onDone={guard.finish}
-          />
-        ) : null}
-        {guard.dialog}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /** One-tap times for a reminder with no date yet. */
 const QUICK_DATES: { label: string; at: () => Date }[] = [
+  {
+    label: "Today",
+    at: () => {
+      const now = new Date();
+      return defaultTimeOn(now, now);
+    },
+  },
   {
     label: "Tomorrow",
     at: () => {
@@ -265,12 +216,12 @@ export function NewReminderDrawer({
 
 /**
  * Title, time, repeat, categories, notes, look and notification for one
- * reminder: a dialog from a note's "Remind me", a drawer on phones, and the
+ * reminder: a drawer on phones, and the
  * editor view of the reminder panel (`variant="panel"`).
  */
 export function ReminderForm({
   draft,
-  variant = "dialog",
+  variant,
   autoFocus = false,
   dirtyRef,
   onCancel,
@@ -278,7 +229,7 @@ export function ReminderForm({
   onAddAnother,
 }: {
   draft: ReminderDraft;
-  variant?: "dialog" | "drawer" | "panel";
+  variant: "drawer" | "panel";
   autoFocus?: boolean;
   /** Told whether the form differs from its draft, for `useDiscardGuard`. */
   dirtyRef?: React.RefObject<boolean>;
@@ -448,10 +399,6 @@ export function ReminderForm({
             notes,
             dueAt,
             remind,
-            noteId: draft.noteId ?? null,
-            noteTitle: draft.noteTitle ?? null,
-            docId: draft.docId ?? null,
-            docTitle: draft.docTitle ?? null,
             repeat: rule,
             repeatEnd: end,
             timeZone: browserTimeZone(),
@@ -471,30 +418,6 @@ export function ReminderForm({
       if (dueAt && remind) void offerPush();
       if (another && onAddAnother) onAddAnother();
       else onDone();
-    });
-  }
-
-  function remove() {
-    const id = draft.id;
-    if (!id) return;
-    setError(null);
-    startTransition(async () => {
-      let undo: Awaited<ReturnType<typeof deleteReminder>>;
-      try {
-        undo = await deleteReminder(id, scope);
-      } catch (error) {
-        setError(failureText("Couldn't delete the revision", error));
-        return;
-      }
-      toast.undoable(
-        scope === "all"
-          ? "Series deleted"
-          : scope === "following"
-            ? "Revisions deleted"
-            : "Revision deleted",
-        { onUndo: () => void (undo && restoreReminder(undo)) },
-      );
-      onDone();
     });
   }
 
@@ -634,7 +557,7 @@ export function ReminderForm({
       {titleField}
       <div className="flex flex-col gap-2">
         <Label htmlFor={due ? "reminder-due" : undefined}>When</Label>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {due ? (
             <DateTimePicker
               id="reminder-due"
@@ -645,7 +568,7 @@ export function ReminderForm({
           ) : (
             <p
               id="reminder-due"
-              className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground"
+              className="flex h-10 min-w-24 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground"
             >
               <CalendarPlusIcon
                 aria-hidden="true"
@@ -666,7 +589,7 @@ export function ReminderForm({
               <XIcon />
             </Button>
           ) : (
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {QUICK_DATES.map((pick) => (
                 <Button
                   key={pick.label}
@@ -713,7 +636,7 @@ export function ReminderForm({
       {endField}
       {categoriesField}
       {notifyField}
-      {editing || variant === "drawer" ? notesField : null}
+      {notesField}
     </>
   );
 
@@ -788,16 +711,19 @@ export function ReminderForm({
         ) : (
           <div className="flex flex-col gap-2">
             <p className="text-sm leading-none font-medium">Start date</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="@container flex flex-wrap gap-2">
               {QUICK_DATES.map((pick) => (
                 <Button
                   key={pick.label}
                   type="button"
                   variant="outline"
-                  className="h-11"
+                  className="h-11 @max-[22rem]:px-3"
                   onClick={() => changeDue(pick.at())}
                 >
-                  <CalendarPlusIcon data-icon="inline-start" />
+                  <CalendarPlusIcon
+                    data-icon="inline-start"
+                    className="@max-[22rem]:hidden"
+                  />
                   {pick.label}
                 </Button>
               ))}
@@ -878,103 +804,48 @@ export function ReminderForm({
     );
   }
 
-  if (variant === "drawer") {
-    return (
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          save();
-        }}
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <DrawerHeader className="text-left">
-          <DrawerTitle className="flex items-center gap-2.5 text-lg font-extrabold">
-            <DialogIcon />
-            New revision
-          </DrawerTitle>
-          <DrawerDescription className="sr-only">
-            Title, time, repeat, notification and notes.
-          </DrawerDescription>
-        </DrawerHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
-          {fields}
-          <InlineError message={error} />
-        </div>
-        <DrawerFooter className="grid grid-cols-2 border-t pt-4 pb-[max(--spacing(4),env(safe-area-inset-bottom))]">
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            disabled={cannotSave}
-            onClick={() => save(true)}
-          >
-            <PlusIcon data-icon="inline-start" />
-            Save and add another
-          </Button>
-          <Button type="submit" size="lg" disabled={cannotSave}>
-            {pending ? <Spinner data-icon="inline-start" /> : null}
-            Save
-          </Button>
-        </DrawerFooter>
-      </form>
-    );
-  }
-
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         save();
       }}
-      className="flex min-w-0 flex-col gap-4"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <DialogHeader>
-        <DialogTitle className="flex items-center gap-2.5 text-lg font-extrabold">
+      <DrawerHeader className="text-left">
+        <DrawerTitle className="flex items-center gap-2.5 text-lg font-extrabold">
           <DialogIcon />
-          {editing ? "Edit revision" : "New revision"}
-        </DialogTitle>
-        {scope ? (
-          <DialogDescription>
-            {scope === "all"
-              ? "Saving changes every time in the series."
-              : scope === "following"
-                ? "Saving changes this time and every later one."
-                : "Saving changes only this time."}
-          </DialogDescription>
-        ) : null}
-      </DialogHeader>
-      {scope ? <ScopeToggle value={scope} onChange={setScope} /> : null}
-      {fields}
-      <InlineError message={error} />
-      <DialogFooter className="gap-2 sm:justify-between">
-        {editing ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-10 text-destructive hover:text-destructive md:h-9"
-            disabled={pending}
-            onClick={() => remove()}
-          >
-            <Trash2Icon data-icon="inline-start" />
-            {scope === "all"
-              ? "Delete series"
-              : scope === "following"
-                ? "Delete these"
-                : "Delete"}
-          </Button>
-        ) : (
-          <span />
-        )}
-        <Button type="submit" className="h-10 md:h-9" disabled={cannotSave}>
-          {pending ? <Spinner data-icon="inline-start" /> : null}
-          {editing ? "Save" : "Add revision"}
+          New revision
+        </DrawerTitle>
+        <DrawerDescription className="sr-only">
+          Title, time, repeat, notification and notes.
+        </DrawerDescription>
+      </DrawerHeader>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
+        {fields}
+        <InlineError message={error} />
+      </div>
+      <DrawerFooter className="grid grid-cols-2 border-t pt-4 pb-[max(--spacing(4),env(safe-area-inset-bottom))]">
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          disabled={cannotSave}
+          onClick={() => save(true)}
+        >
+          <PlusIcon data-icon="inline-start" />
+          Save and add another
         </Button>
-      </DialogFooter>
+        <Button type="submit" size="lg" disabled={cannotSave}>
+          {pending ? <Spinner data-icon="inline-start" /> : null}
+          Save
+        </Button>
+      </DrawerFooter>
     </form>
   );
 }
 
-/** The section's duotone bell beside the dialog and drawer titles. */
+/** The drawer title icon. */
 function DialogIcon() {
   return (
     <span

@@ -11,19 +11,13 @@ import {
   getSessionFromCtx,
 } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import {
-  admin,
-  captcha,
-  genericOAuth,
-  jwt,
-  organization,
-} from "better-auth/plugins";
+import { admin, captcha, jwt, organization } from "better-auth/plugins";
 import { and, asc, eq, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { forgetAnalytics } from "@/lib/analytics-forget";
-import { isGoogleEnabled, isSignupEnabled } from "@/lib/app-settings";
+import { isGoogleEnabled } from "@/lib/app-settings";
 import { deleteOwnAvatar } from "@/lib/avatar-storage";
 import { removeBackupSchedule } from "@/lib/backups";
 import { clientIpOptions } from "@/lib/client-ip";
@@ -34,9 +28,14 @@ import {
   IMPERSONATING,
   IMPERSONATING_MESSAGE,
 } from "@/lib/impersonation";
+import {
+  beforeUserCreate,
+  passwordRecovery,
+  protectLoginMethod,
+  requireOpenSignup,
+} from "@/lib/login-methods";
 import { mailName } from "@/lib/mail-name";
 import { MCP_INSTRUCTIONS } from "@/lib/mcp-prompt";
-import { NOTES_ACCOUNT_LINKING, notesOAuthConfig } from "@/lib/notes-oauth";
 import { queuePush } from "@/lib/push";
 import { overUsageLimit } from "@/lib/usage-limit";
 import {
@@ -98,13 +97,13 @@ function agents() {
   });
 }
 
-/** Cloudflare Turnstile on log in and sign up, once a secret is set. */
+/** Cloudflare Turnstile on email sign-in, signup and password recovery, once a secret is set. */
 function turnstile() {
   const secretKey = process.env.TURNSTILE_SECRET_KEY;
   const plugin = captcha({
     provider: "cloudflare-turnstile",
     secretKey: secretKey ?? "",
-    endpoints: ["/sign-in/email", "/sign-up/email"],
+    endpoints: ["/sign-in/email", "/sign-up/email", "/request-password-reset"],
   });
   // Without a secret the check is skipped, so local setups need no keys. The
   // plugin stays in the list either way: a conditional entry would widen the
@@ -131,8 +130,6 @@ function socialProviders() {
   } as const;
 }
 
-const notesConfig = notesOAuthConfig(process.env);
-
 export const auth = betterAuth({
   baseURL,
   // `pnpm dev:https` serves the same dev server over HTTPS.
@@ -153,21 +150,17 @@ export const auth = betterAuth({
     // Only verified people use the app: sign-up sends a link and signs no
     // one in, and an admin can verify (or unverify) anyone from Admin.
     requireEmailVerification: true,
+    ...passwordRecovery(baseURL, queueMail),
   },
   socialProviders: socialProviders(),
   account: {
     // Refresh tokens are long-lived; keep them unreadable in a DB dump.
     encryptOAuthTokens: true,
     accountLinking: {
-      ...NOTES_ACCOUNT_LINKING,
-      // A same-email Google sign-in joins the existing account only once
-      // that account's email is verified (Better Auth's default). Anyone
-      // else connects Google from Settings > Account, where a different
-      // Google address is fine since they're already signed in. Google and
-      // Notes are trusted providers: their same-email sign-in skips the
-      // provider-side emailVerified check, but the local account must still
-      // be verified (requireLocalEmailVerified, Better Auth's default). Notes
-      // must only ever issue verified emails.
+      enabled: true,
+      trustedProviders: ["google"],
+      // Same-email linking requires a verified local account. Signed-in
+      // users can also connect a different Google address from Settings.
       allowDifferentEmails: true,
     },
   },
@@ -233,14 +226,20 @@ export const auth = betterAuth({
   hooks: {
     // Admins can still add people from the admin page while sign-up is off.
     before: createAuthMiddleware(async (ctx) => {
+      // Development can print links locally. Never log reset tokens in production.
+      if (
+        ctx.path === "/request-password-reset" &&
+        process.env.NODE_ENV === "production" &&
+        !process.env.SMTP_HOST
+      ) {
+        throw new APIError("SERVICE_UNAVAILABLE", {
+          message: "Email recovery is unavailable. Contact your site admin.",
+        });
+      }
       const signingUp =
         ctx.path === "/sign-up/email" ||
         (ctx.path === "/sign-in/social" && ctx.body?.requestSignUp === true);
-      if (signingUp && !(await isSignupEnabled())) {
-        throw new APIError("FORBIDDEN", {
-          message: "Sign-up is turned off. Ask an admin for an account.",
-        });
-      }
+      if (signingUp) await requireOpenSignup();
       if (blockedWhileImpersonating(ctx.path)) {
         const current = await getSessionFromCtx(ctx);
         if (current?.session.impersonatedBy) {
@@ -267,14 +266,9 @@ export const auth = betterAuth({
   // The JWT plugin's /token clashes with the OAuth provider's token endpoint.
   disabledPaths: ["/token"],
   databaseHooks: {
+    account: { delete: { before: protectLoginMethod } },
     user: {
-      create: {
-        // People an admin adds are trusted already.
-        before: async (user, ctx) => {
-          if (ctx?.path !== "/admin/create-user") return;
-          return { data: { ...user, emailVerified: true } };
-        },
-      },
+      create: { before: beforeUserCreate },
       delete: {
         // Covers self-service and admin deletion alike: an owned organization
         // would be left without an owner.
@@ -400,8 +394,6 @@ export const auth = betterAuth({
       metadataProfile: "mcp-2026-07-28",
     }),
     agents(),
-    // "Continue with Notes"; not registered at all until Notes is configured.
-    ...(notesConfig ? [genericOAuth({ config: [notesConfig] })] : []),
     // Must stay last so cookies set by the plugins above reach the response.
     nextCookies(),
   ],

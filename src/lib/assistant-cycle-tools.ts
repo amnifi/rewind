@@ -189,7 +189,7 @@ export function cycleTools(userId: string) {
       execute: async ({ ownerId: owner }) => {
         const where = await reach(userId, owner, "read");
         if ("error" in where) return where;
-        const overview = await getCycleOverview(where.ownerId);
+        const overview = await getCycleOverview(where.ownerId, userId);
         return {
           ...overview,
           ...where.ownerFields,
@@ -452,8 +452,10 @@ export function cycleTools(userId: string) {
 
     update_cycle_settings: tool({
       description:
-        "Change the user's own typical cycle lengths, used for predictions until enough cycles are logged: cycleLength (days from one period's start to the next, 15 to 60), periodLength (days, 1 to 15) and lutealLength (days from ovulation to the next period, 8 to 18). Only the values passed change. Returns all three settings as they are now. Settings are the user's own only: this takes no ownerId and can't change someone else's cycle settings.",
+        "Change the user's own typical cycle lengths, used for predictions until enough cycles are logged: cycleLength (days from one period's start to the next, 15 to 60), periodLength (days, 1 to 15) and lutealLength (days from ovulation to the next period, 8 to 18). Set moodCheckInsEnabled and periodCheckInsEnabled independently for personal push check-ins. Both default on. Only the values passed change. Returns the current settings. Settings are the user's own only: this takes no ownerId and can't change someone else's cycle settings.",
       inputSchema: z.object({
+        moodCheckInsEnabled: z.boolean().optional(),
+        periodCheckInsEnabled: z.boolean().optional(),
         cycleLength: z
           .number()
           .int()
@@ -486,7 +488,7 @@ export function cycleTools(userId: string) {
         return {
           id: "settings",
           title: "Cycle settings",
-          url: CYCLE_URL,
+          url: "/app/settings/cycle",
           ...result.settings,
         };
       },

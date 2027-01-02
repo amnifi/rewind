@@ -7,7 +7,10 @@ import {
   railItems,
   settingsItems,
 } from "@/components/app/nav-config";
-import { useCycleVisible } from "@/components/app/nav-visibility";
+import {
+  useCycleVisible,
+  useOwnCycleTracking,
+} from "@/components/app/nav-visibility";
 import { useSession } from "@/lib/auth-client";
 
 function isAdmin(role: string | null | undefined) {
@@ -33,6 +36,13 @@ export function useNavGroups(): NavGroup[] {
   }));
 }
 
+export function useSettingsItems() {
+  const ownTracking = useOwnCycleTracking();
+  return ownTracking
+    ? settingsItems
+    : settingsItems.filter((item) => !item.ownCycleOnly);
+}
+
 /** Every page the signed-in user may jump to. Admin and Cycle pages appear
  * only when the user has access; the pages enforce access server-side. */
 export function useNavItems() {
@@ -40,7 +50,7 @@ export function useNavItems() {
   const groups = useNavGroups();
   return [
     ...groups.flatMap((group) => group.items),
-    ...settingsItems,
+    ...useSettingsItems(),
     ...(admin ? adminItems : []),
   ];
 }
