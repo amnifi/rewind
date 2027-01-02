@@ -2,13 +2,10 @@
 
 import { format } from "date-fns";
 import {
-  ArrowUpRightIcon,
   CalendarDaysIcon,
   CheckIcon,
-  FileTextIcon,
   PencilIcon,
   RotateCcwIcon,
-  StickyNoteIcon,
   Trash2Icon,
   TriangleAlertIcon,
 } from "lucide-react";
@@ -35,7 +32,6 @@ import { useDateFormat } from "@/components/use-date-format";
 import { useFinePointer } from "@/hooks/use-fine-pointer";
 import { useNow } from "@/hooks/use-now";
 import { CATEGORY_NAME_MAX, type Category, SWATCHES } from "@/lib/category";
-import { notesLinkUrl } from "@/lib/notes-link";
 import type { AvatarIconName } from "@/lib/reminder-avatar";
 import type { ReminderRow, SeriesScope } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
@@ -86,30 +82,6 @@ const DESCRIPTIONS: Record<ReminderPanelState["view"], string> = {
 };
 
 /**
- * The note or doc a reminder was made from. `href` opens it in Notes, and is
- * null when `NOTES_URL` isn't set.
- */
-function pageOf(row: ReminderRow, notesUrl: string | null = null) {
-  if (row.note) {
-    return {
-      ...row.note,
-      href: notesLinkUrl(notesUrl, "note", row.note.id),
-      Icon: StickyNoteIcon,
-    };
-  }
-  if (row.doc) {
-    return {
-      ...row.doc,
-      href: notesLinkUrl(notesUrl, "doc", row.doc.id),
-      Icon: FileTextIcon,
-    };
-  }
-  return null;
-}
-
-export { pageOf as reminderPageOf };
-
-/**
  * Everything done to a reminder away from its card: its actions, schedule,
  * editor and delete, plus New reminder and New category. A right-side panel
  * on desktop, a bottom sheet on phones.
@@ -121,10 +93,7 @@ export function ReminderPanel({
   onComplete,
   onDelete,
   onCategoryDeleted,
-  notesUrl,
 }: {
-  /** The Notes origin, to link a note or doc to; null when unset. */
-  notesUrl: string | null;
   /** null closes it. */
   state: ReminderPanelState | null;
   eyebrow: string;
@@ -161,7 +130,6 @@ export function ReminderPanel({
         <ActionsView
           key={shown.row.id}
           row={shown.row}
-          notesUrl={notesUrl}
           onChange={onChange}
           onComplete={onComplete}
         />
@@ -243,19 +211,16 @@ export function ReminderPanel({
 
 function ActionsView({
   row,
-  notesUrl,
   onChange,
   onComplete,
 }: {
   row: ReminderRow;
-  notesUrl: string | null;
   onChange: (next: ReminderPanelState | null) => void;
   onComplete: (row: ReminderRow) => void;
 }) {
   const f = useDateFormat();
   const now = useNow();
   const [notes, setNotes] = useState(false);
-  const page = pageOf(row, notesUrl);
   const done = row.completedAt !== null;
   const squareClass =
     "flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 rounded-xl p-1 text-[0.6875rem] font-semibold outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 [&_svg]:size-5";
@@ -265,7 +230,6 @@ function ActionsView({
         <ReminderAvatar
           avatar={row.avatar}
           color={row.avatarColor}
-          fallback={page?.Icon}
           className="size-13 rounded-2xl bg-hue-soft text-hue [&_svg]:size-6"
         />
         <div className="min-w-0">
@@ -336,35 +300,6 @@ function ActionsView({
             )}
           </p>
         </section>
-      ) : null}
-      {page ? (
-        page.href ? (
-          <a
-            href={page.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="pressable mb-5 flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40"
-          >
-            <page.Icon
-              aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <span className="min-w-0 flex-1 truncate">
-              {page.title === "untitled" ? "Untitled" : page.title}
-            </span>
-            <ArrowUpRightIcon aria-hidden="true" className="size-4 shrink-0" />
-          </a>
-        ) : (
-          <div className="mb-5 flex min-h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold">
-            <page.Icon
-              aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground"
-            />
-            <span className="min-w-0 flex-1 truncate">
-              {page.title === "untitled" ? "Untitled" : page.title}
-            </span>
-          </div>
-        )
       ) : null}
       <Button
         type="button"

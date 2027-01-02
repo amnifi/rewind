@@ -9,7 +9,7 @@ import { AssistantChat } from "./assistant-panel";
  */
 export function AssistantPage() {
   return (
-    // md:-mb-10 cancels the workspace column's md:pb-10, as the notes panes do.
+    // md:-mb-10 cancels the workspace column's md:pb-10.
     <div className="fixed inset-x-0 top-(--header-height) bottom-[calc(--spacing(21)+max(--spacing(3),env(safe-area-inset-bottom)))] flex min-h-0 md:static md:-mb-10 md:h-svh">
       <section
         aria-label="Chat"

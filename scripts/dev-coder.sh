@@ -45,6 +45,8 @@ node --env-file=.env.local -e '
   });
 '
 
+node --import tsx scripts/prepare-coder-db.ts
+
 pids=()
 cleanup() {
   trap - EXIT

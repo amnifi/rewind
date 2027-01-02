@@ -2,10 +2,10 @@
 
 import {
   BadgeCheckIcon,
+  KeyRoundIcon,
   LaptopIcon,
   LogOutIcon,
   SmartphoneIcon,
-  StickyNoteIcon,
   Trash2Icon,
   UploadIcon,
 } from "lucide-react";
@@ -23,6 +23,7 @@ import { StatusPill } from "@/components/brand/primitives";
 import {
   SettingsActionRow,
   SettingsCard,
+  SettingsLinkRow,
   SettingsRowIcon,
   settingsFormClass,
   settingsListClass,
@@ -417,6 +418,18 @@ export function EmailForm({
   );
 }
 
+export function SetPasswordLink() {
+  return (
+    <SettingsCard>
+      <SettingsLinkRow
+        href="/reset-password"
+        icon={KeyRoundIcon}
+        label="Set a password"
+      />
+    </SettingsCard>
+  );
+}
+
 export function PasswordForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -789,14 +802,9 @@ function AccountRow({
 
 export function ConnectedAccounts({
   google,
-  notes,
   canDisconnect,
 }: {
-  /** Google's row: null when not configured and not linked. `account` is the
-   * linked Better Auth row, or null. */
-  google: { account: LinkedAccount } | null;
-  /** Notes' row, same shape; null hides it (Notes isn't configured). */
-  notes: { account: LinkedAccount } | null;
+  google: LinkedAccount;
   /** False when a provider is the only way into this account. */
   canDisconnect: boolean;
 }) {
@@ -814,48 +822,25 @@ export function ConnectedAccounts({
   return (
     <>
       <SettingsCard>
-        {google ? (
-          <AccountRow
-            name="Google"
-            icon={<GoogleMark className="size-4" />}
-            account={google.account}
-            canDisconnect={canDisconnect}
-            connectedText="You can sign in with Google."
-            requiredText="Google is how you sign in, so it stays connected."
-            idleText="Sign in with your Google account as well."
-            onConnect={async () =>
-              (
-                await authClient.linkSocial({
-                  provider: "google",
-                  callbackURL: "/app/settings/account",
-                  errorCallbackURL: "/app/settings/account",
-                })
-              ).error
-            }
-            onDisconnected={refresh}
-          />
-        ) : null}
-        {notes ? (
-          <AccountRow
-            name="Notes"
-            icon={<StickyNoteIcon className="size-4" />}
-            account={notes.account}
-            canDisconnect={canDisconnect}
-            connectedText="You can sign in with Notes, and notes you link to reminders show their titles."
-            requiredText="Notes is how you sign in, so it stays connected."
-            idleText="Sign in with Notes, and show titles of notes linked to reminders."
-            onConnect={async () =>
-              (
-                await authClient.linkSocial({
-                  provider: "notes",
-                  callbackURL: "/app/settings/account",
-                  errorCallbackURL: "/app/settings/account",
-                })
-              ).error
-            }
-            onDisconnected={refresh}
-          />
-        ) : null}
+        <AccountRow
+          name="Google"
+          icon={<GoogleMark className="size-4" />}
+          account={google}
+          canDisconnect={canDisconnect}
+          connectedText="You can sign in with Google."
+          requiredText="Google is how you sign in, so it stays connected."
+          idleText="Sign in with your Google account as well."
+          onConnect={async () =>
+            (
+              await authClient.linkSocial({
+                provider: "google",
+                callbackURL: "/app/settings/account",
+                errorCallbackURL: "/app/settings/account",
+              })
+            ).error
+          }
+          onDisconnected={refresh}
+        />
       </SettingsCard>
       <InlineError message={error} />
     </>

@@ -18,6 +18,8 @@ const BLOCKED_PATHS = new Set([
   // How the owner signs in.
   "/change-email",
   "/change-password",
+  "/request-password-reset",
+  "/reset-password",
   "/set-password",
   "/delete-user",
   "/link-social",

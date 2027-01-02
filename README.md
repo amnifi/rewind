@@ -1,15 +1,13 @@
 # Rewind
 
-Reminders, called revisions in the app: due times, repeats, categories, push
-notifications, an in-app assistant and an MCP server. Rewind is the reminders
-half of Notes, with its own database. A
-reminder can link to a note or doc kept in Notes.
+Rewind helps you schedule revisions, organize them by category and get push
+notifications. It includes an in-app assistant and an MCP server.
 
 ## Getting started
 
 ```bash
 pnpm services:up   # Postgres on 5436, Dragonfly on 6381
-pnpm db:migrate    # applies the single baseline migration, drizzle/0000_*.sql
+pnpm db:migrate    # applies pending migrations in drizzle/
 pnpm dev:all       # the app and the backup worker
 ```
 
@@ -27,7 +25,10 @@ Where Docker is not available, such as a Coder workspace, use `pnpm dev:coder`.
 It runs the app and the backup worker in one terminal with the same restart on
 source edits, against a Postgres and Dragonfly that are already running — the
 workspace template starts them on 5436 and 6381, the ports
-[.env.example](.env.example) expects.
+[.env.example](.env.example) expects. Before starting either process,
+`pnpm dev:coder` initializes an empty local database and checks that signup
+settings are readable. For an existing database, review pending migrations
+and run `pnpm db:migrate` when needed.
 
 To run this app beside another one in the same workspace, give it a free port
 and point the auth URLs at it:
@@ -72,50 +73,23 @@ One-time setup, before the first deploy:
    for Drive backups. Enable the Google Drive API in its project.
 3. Cloudflare Turnstile: add `rewind.example.com` to the widget's domains.
 4. Email: publish SPF, DKIM and DMARC records for the `EMAIL_FROM` domain.
-5. Notes: register `https://rewind.example.com/api/auth/callback/notes` as a
-   redirect URI on Rewind's client in Notes, then set `NOTES_URL`,
-   `NOTES_CLIENT_ID` and `NOTES_CLIENT_SECRET`.
-6. Secrets: generate `BETTER_AUTH_SECRET`, `SECRETS_ENCRYPTION_KEY`,
+5. Secrets: generate `BETTER_AUTH_SECRET`, `SECRETS_ENCRYPTION_KEY`,
    `POSTGRES_PASSWORD`, `DRAGONFLY_PASSWORD` and `DRIZZLE_GATEWAY_MASTERPASS`
    (see the comments in `.env.production.example`), and set `BETTER_AUTH_URL`,
    `STORAGE_S3_BUCKET` and the admin account.
 
-### Import from Notes
+## Upgrading from Notes sign-in
 
-A one-time, re-runnable copy of every Notes user, their organizations and
-reminders into Rewind (`scripts/import-from-notes.ts`). Run it in a
-maintenance window: nobody edits reminders in Notes from the dry run until
-Rewind opens.
+Before deploying, configure SMTP and set `BETTER_AUTH_URL` to the public Rewind
+origin. Take a database backup and stop older app and worker versions before
+migration `0005` removes the external note and document IDs and titles.
+Revision text and Cycle data stay in place.
 
-1. Keep Rewind's sign-up closed (`app_settings.signup_enabled` false); the
-   import refuses to run otherwise.
-2. If the seeded Rewind admin has the same email as the Notes admin but holds
-   no reminders, delete that user in Rewind (the import refuses an email that
-   exists under another id), then drop `ADMIN_PASSWORD` so the seed does not
-   recreate it.
-3. On Notes' database create a read-only role `rewind_import` (CONNECT, USAGE
-   on `public`, SELECT on all tables) and temporarily put `notes-postgres`
-   on a Docker network Rewind can reach.
-4. In the `rewind-web` container terminal set `NOTES_DATABASE_URL` (the
-   read-only role), `NOTES_SECRETS_ENCRYPTION_KEY`, `NOTES_STORAGE_S3_BUCKET`,
-   `NOTES_STORAGE_S3_ACCESS_KEY_ID` and `NOTES_STORAGE_S3_SECRET_ACCESS_KEY`
-   (optional `NOTES_STORAGE_S3_ENDPOINT` / `_REGION`, defaulting to Rewind's
-   `STORAGE_S3_*`).
-5. Dry run, read the counts, then apply:
-
-   ```sh
-   ./node_modules/.bin/tsx scripts/import-from-notes.ts --dry-run
-   ./node_modules/.bin/tsx scripts/import-from-notes.ts --apply
-   ```
-
-   Exit 0 is done, 2 is refused (reasons printed), 1 is any other error. A
-   re-run inserts nothing and reports every row as skipped; on a first import
-   every table except `app_settings` should show skipped 0, so stop and
-   investigate if the script warns about skipped rows. `--apply` also
-   copies avatar objects between the buckets; a missing source object sets
-   that user's image to null and is listed.
-6. Reopen sign-up, then undo the access: drop the `rewind_import` role and
-   detach `notes-postgres` from the shared network.
+People who previously used Notes can choose **Set or reset your password** on
+the login page and enter their existing email address, even with sign-up
+closed. Each link works once for 30 minutes. Saving a password ends existing
+sessions. Production requires SMTP for recovery. In development without SMTP,
+the link appears in the server console.
 
 ## Verified accounts
 

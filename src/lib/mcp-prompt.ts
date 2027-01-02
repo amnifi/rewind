@@ -4,7 +4,7 @@
  */
 export const MCP_INSTRUCTIONS = `Rewind is a reminders app. These tools act as the signed-in user, with the same access the app gives them.
 
-- Reminders (called "revisions" in the app, on its Revise page) have a title, an optional due time and can repeat. Categories are the user's own labels on them. A reminder can link to a note or doc kept in Notes; the tools return its cached title only.
+- Reminders (called "revisions" in the app, on its Revise page) have a title, an optional due time and can repeat. Categories are the user's own labels on them.
 - The user works in spaces: Personal and each team (list_spaces). Reminders follow the space; pass \`space\` to pick one, or leave it out for the space last open in the app. whoami shows that default and the time zone.
 - Look ids up with list_reminders; never invent one.
 - Most tools take many items in one call (ids or a list) and return { items, failed } so one bad id doesn't stop the rest.

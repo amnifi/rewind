@@ -1,6 +1,6 @@
 /**
  * The gender a person may give on their account (Settings › Account). It is
- * optional and private: never shown to other people, never sent to Notes.
+ * optional and private: never shown to other people.
  * Not set (null) means they'd rather not say.
  */
 export const GENDERS = ["female", "male", "non_binary"] as const;

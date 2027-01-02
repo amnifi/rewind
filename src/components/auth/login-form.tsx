@@ -10,7 +10,6 @@ import {
   AuthHeader,
   PasswordInput,
 } from "@/components/auth/auth-fields";
-import { ContinueWithNotes } from "@/components/auth/continue-with-notes";
 import {
   AuthDivider,
   GoogleButton,
@@ -32,12 +31,10 @@ export function LoginForm({
   turnstileSiteKey,
   signupEnabled,
   googleEnabled,
-  notesEnabled,
 }: {
   turnstileSiteKey: string | null;
   signupEnabled: boolean;
   googleEnabled: boolean;
-  notesEnabled: boolean;
 }) {
   const router = useRouter();
   const turnstile = useTurnstile(turnstileSiteKey);
@@ -90,16 +87,9 @@ export function LoginForm({
         title="Welcome back"
         description="Sign in to pick up right where you left off."
       />
-      {googleEnabled || notesEnabled ? (
+      {googleEnabled ? (
         <>
-          <div className="flex flex-col gap-2">
-            {googleEnabled ? (
-              <GoogleButton signUp={signupEnabled} onError={setError} />
-            ) : null}
-            {notesEnabled ? (
-              <ContinueWithNotes signUp={signupEnabled} onError={setError} />
-            ) : null}
-          </div>
+          <GoogleButton signUp={signupEnabled} onError={setError} />
           <AuthDivider />
         </>
       ) : null}
@@ -149,6 +139,14 @@ export function LoginForm({
           </Button>
         </FieldGroup>
       </form>
+      <Button
+        className="mt-2 min-h-10 w-full"
+        variant="link"
+        nativeButton={false}
+        render={<Link href="/reset-password" />}
+      >
+        Set or reset your password
+      </Button>
       {signupEnabled && (
         <p className="mt-8 border-t pt-6 text-center text-sm text-muted-foreground">
           New here?{" "}

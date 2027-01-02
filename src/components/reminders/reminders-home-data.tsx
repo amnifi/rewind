@@ -1,6 +1,5 @@
 import { SnoozeSheet } from "@/components/reminders/snooze-sheet";
 import { listCategories } from "@/lib/categories";
-import { refreshLinksAfterRender } from "@/lib/notes-link-server";
 import { REMINDERS_ALL } from "@/lib/reminder-repeat";
 import {
   listReminders,
@@ -52,9 +51,6 @@ export async function RemindersHomeData({
     getActiveSpace(),
     searchParams,
   ]);
-  // Titles refresh after this response; the next visit shows them.
-  refreshLinksAfterRender(user.id);
-  const notesUrl = process.env.NOTES_URL || null;
   const category =
     typeof params.category === "string" && params.category.length <= 100
       ? params.category
@@ -85,19 +81,14 @@ export async function RemindersHomeData({
         done={done}
         doneMore={doneMore}
         // Empty ones and ones with reminders in this space; a label only
-        // used on notes, docs or another space's reminders has no card here.
+        // used on another space's reminders has no card here.
         categories={categories
           .filter((c) => usedHere.has(c.id) || c.count === 0)
           .map(({ id, name, color, icon }) => ({ id, name, color, icon }))}
         home={home}
-        notesUrl={notesUrl}
         calendar={month && times ? { month, rows: times.items } : undefined}
       />
-      <SnoozeSheet
-        target={target}
-        requested={snooze !== null}
-        notesUrl={notesUrl}
-      />
+      <SnoozeSheet target={target} requested={snooze !== null} />
     </>
   );
 }

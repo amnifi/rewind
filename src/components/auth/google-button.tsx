@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { signIn } from "@/lib/auth-client";
 import { safeNextPath } from "@/lib/auth-redirect";
 
-/** Copy for the `?error=` codes Better Auth sends back from Google or Notes. */
+/** Copy for the `?error=` codes Better Auth sends back from Google. */
 export function googleErrorMessage(code: string) {
   switch (code) {
     case "account_not_linked":

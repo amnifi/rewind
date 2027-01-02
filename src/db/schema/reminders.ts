@@ -23,8 +23,8 @@ import { organization, user } from "./auth";
  * occurrence live in `reminderOccurrence`. A series' `remindAt` is its next
  * alert, moved on each time one goes out.
  *
- * `organizationId` is the space it belongs to (null for Personal); like
- * notes, reminders stay private to their owner in a team space.
+ * `organizationId` is the space it belongs to (null for Personal).
+ * Reminders stay private to their owner in a team space.
  */
 export const reminder = pgTable(
   "reminder",
@@ -40,14 +40,6 @@ export const reminder = pgTable(
     }),
     title: text("title").notNull(),
     notes: text("notes").default("").notNull(),
-    /** The Notes note it was made from, if any. A plain id, no foreign key. */
-    noteId: text("note_id"),
-    /** The note's title as last seen; display only, refreshed from Notes. */
-    noteTitle: text("note_title"),
-    /** The Notes doc it was made from, if any. A plain id, no foreign key. */
-    docId: text("doc_id"),
-    /** The doc's title as last seen; display only, refreshed from Notes. */
-    docTitle: text("doc_title"),
     /** What the row shows on its left: `icon:<name>` or an emoji. */
     avatar: text("avatar"),
     /** The avatar's colour as `#rrggbb`, picked by the user. */

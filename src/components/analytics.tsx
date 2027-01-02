@@ -18,7 +18,7 @@ export async function Analytics() {
   if (!analytics) return null;
   const person = analytics.linksPeople ? await analyticsPersonId() : null;
   return (
-    <>
+    <AnalyticsPerson id={person}>
       <Script
         src={analytics.src}
         data-site={analytics.site}
@@ -27,7 +27,6 @@ export async function Analytics() {
         data-distinct-id={person ?? undefined}
         strategy="afterInteractive"
       />
-      <AnalyticsPerson id={person} />
-    </>
+    </AnalyticsPerson>
   );
 }

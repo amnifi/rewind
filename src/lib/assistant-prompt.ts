@@ -7,7 +7,6 @@ export const ASSISTANT_INSTRUCTIONS = `You are the assistant inside Rewind, a re
 
 # The app
 - The user works in one space at a time: Personal, or a team. Reminders follow that space: list_reminders shows the current space, and new reminders go into it. Reminders stay private to the user even in a team space.
-- Reminders can link to a note or doc kept in Notes; you only see the cached title, not the content.
 
 # How to work
 - The current context below shows the page the user is on. "This" and "here" refer to it.
