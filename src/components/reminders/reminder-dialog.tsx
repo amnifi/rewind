@@ -52,6 +52,7 @@ import { NumberInput } from "./number-input";
 import {
   browserTimeZone,
   DEFAULT_HOUR,
+  defaultTimeOn,
   formatDue,
   parseReminder,
 } from "./parse";
@@ -119,6 +120,13 @@ export function useDiscardGuard(onClose: () => void) {
 
 /** One-tap times for a reminder with no date yet. */
 const QUICK_DATES: { label: string; at: () => Date }[] = [
+  {
+    label: "Today",
+    at: () => {
+      const now = new Date();
+      return defaultTimeOn(now, now);
+    },
+  },
   {
     label: "Tomorrow",
     at: () => {
@@ -549,7 +557,7 @@ export function ReminderForm({
       {titleField}
       <div className="flex flex-col gap-2">
         <Label htmlFor={due ? "reminder-due" : undefined}>When</Label>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {due ? (
             <DateTimePicker
               id="reminder-due"
@@ -560,7 +568,7 @@ export function ReminderForm({
           ) : (
             <p
               id="reminder-due"
-              className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground"
+              className="flex h-10 min-w-24 flex-1 items-center gap-2 rounded-xl border border-dashed px-3 text-sm text-muted-foreground"
             >
               <CalendarPlusIcon
                 aria-hidden="true"
@@ -581,7 +589,7 @@ export function ReminderForm({
               <XIcon />
             </Button>
           ) : (
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {QUICK_DATES.map((pick) => (
                 <Button
                   key={pick.label}
@@ -703,16 +711,19 @@ export function ReminderForm({
         ) : (
           <div className="flex flex-col gap-2">
             <p className="text-sm leading-none font-medium">Start date</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="@container flex flex-wrap gap-2">
               {QUICK_DATES.map((pick) => (
                 <Button
                   key={pick.label}
                   type="button"
                   variant="outline"
-                  className="h-11"
+                  className="h-11 @max-[22rem]:px-3"
                   onClick={() => changeDue(pick.at())}
                 >
-                  <CalendarPlusIcon data-icon="inline-start" />
+                  <CalendarPlusIcon
+                    data-icon="inline-start"
+                    className="@max-[22rem]:hidden"
+                  />
                   {pick.label}
                 </Button>
               ))}

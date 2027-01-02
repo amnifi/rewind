@@ -27,7 +27,7 @@ export const DEFAULT_HOUR = 9;
  * has gone by, the next whole hour (no later than 23:59), so "today" at
  * 10 pm means 11 pm rather than a time already past.
  */
-function defaultTimeOn(day: Date, now: Date) {
+export function defaultTimeOn(day: Date, now: Date) {
   const at = set(day, {
     hours: DEFAULT_HOUR,
     minutes: 0,
