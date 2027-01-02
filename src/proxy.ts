@@ -2,12 +2,22 @@ import { headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { safeNextPath } from "@/lib/auth-redirect";
+import { staleAction } from "@/lib/deployment";
 import { policyRedirect, readSiteSettings } from "@/lib/site-settings";
 
 const protectedPrefix = "/app";
 const authRoutes = ["/login", "/signup"];
 
 export async function proxy(request: NextRequest) {
+  if (staleAction(request, process.env.NEXT_PUBLIC_SW_VERSION)) {
+    return new NextResponse(
+      "Rewind has been updated. Reload the page before trying again.",
+      {
+        status: 409,
+        headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" },
+      },
+    );
+  }
   const { pathname } = request.nextUrl;
   const policy = policyRedirect(pathname, readSiteSettings(process.env));
   if (policy) return NextResponse.redirect(policy);

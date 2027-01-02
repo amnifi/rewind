@@ -1,8 +1,22 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
-import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import {
+  PHASE_PRODUCTION_BUILD,
+  PHASE_PRODUCTION_SERVER,
+} from "next/constants";
 
 export default function config(phase: string): NextConfig {
+  // next start evaluates this file again. Use the ID written by next build
+  // so every replica, client and service worker agrees on the same deployment.
+  const deploymentId =
+    process.env.NEXT_DEPLOYMENT_ID ||
+    (phase === PHASE_PRODUCTION_BUILD
+      ? crypto.randomUUID()
+      : phase === PHASE_PRODUCTION_SERVER
+        ? readFileSync(".next/BUILD_ID", "utf8").trim()
+        : undefined);
   return {
+    ...(deploymentId && { deploymentId, generateBuildId: () => deploymentId }),
     // Bottom-left would cover the sidebar's user menu.
     devIndicators: { position: "bottom-right" },
     cacheComponents: true,
@@ -21,8 +35,7 @@ export default function config(phase: string): NextConfig {
       // Names the service worker's caches. A new value per build makes the
       // browser install the worker again, which drops the previous build's
       // files. "dev" turns caching off, since dev chunks change in place.
-      NEXT_PUBLIC_SW_VERSION:
-        phase === PHASE_DEVELOPMENT_SERVER ? "dev" : crypto.randomUUID(),
+      NEXT_PUBLIC_SW_VERSION: deploymentId ?? "dev",
     },
     experimental: {
       agentUpgrade: "security",

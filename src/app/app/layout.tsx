@@ -137,8 +137,8 @@ async function CurrentUserMenu({
 
 async function CycleNavVisibility() {
   const user = await getCurrentUser();
-  const { visible, ownTracking } = await getCycleHome(user.id);
-  return <SyncCycleVisibility visible={visible} ownTracking={ownTracking} />;
+  const { visible } = await getCycleHome(user.id);
+  return <SyncCycleVisibility visible={visible} />;
 }
 
 async function Impersonation() {
