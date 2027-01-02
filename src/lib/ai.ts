@@ -1,11 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { appSettings, userAiSettings } from "@/db/schema";
-import { isFreeModel } from "@/lib/ai-models";
 import {
-  AI_PROVIDERS,
-  type AiModelKind,
-  type AiProvider,
   type AiSettings,
   parseAiSettings,
   type ResolvedAiSettings,
@@ -16,6 +12,7 @@ import {
 import type { OutboundTrust } from "@/lib/outbound";
 import { decryptString } from "@/lib/secretbox";
 import type { WebSearchTarget } from "@/lib/web-search";
+import { trustOf } from "./ai-target";
 
 /** Server-only: the user's AI settings, with keys still sealed. */
 export async function getUserAiSettings(userId: string): Promise<AiSettings> {
@@ -87,102 +84,6 @@ export async function getEffectiveAiSettings(
     getAppAiSettings(),
   ]);
   return resolveAiSettings(user, app.shared ? app.settings : null);
-}
-
-/** An address an admin set for everyone may be internal; a user's may not. */
-export function trustOf(fromApp: boolean): OutboundTrust {
-  return fromApp ? "admin" : "user";
-}
-
-/** One job, ready to call: its provider, endpoint, decrypted key and model. */
-export type AiTarget = {
-  provider: AiProvider;
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-  /** An address from the server's own settings may be internal. */
-  trust: OutboundTrust;
-};
-
-/**
- * Whether a job may run under the settings it resolved from: anything, unless
- * they are free-only, when only a free OpenRouter model may.
- */
-async function allowedTarget(
-  target: AiTarget | null,
-  freeOnly: boolean,
-): Promise<AiTarget | null> {
-  if (!target || !freeOnly) return target;
-  if (target.provider !== "openrouter") return null;
-  return (await isFreeModel(
-    target.baseUrl,
-    target.apiKey,
-    target.model,
-    target.trust,
-  ))
-    ? target
-    : null;
-}
-
-/**
- * Server-only: each of the user's jobs with its key decrypted. A job is null
- * when it has no model or its provider has no key.
- */
-export async function getUserAiConfig(
-  userId: string,
-): Promise<Record<AiModelKind, AiTarget | null>> {
-  const { settings, fromApp, freeOnly } = await getEffectiveAiSettings(userId);
-  const trust = trustOf(fromApp.models);
-  const keys = new Map<AiProvider, string>();
-  for (const provider of AI_PROVIDERS) {
-    const envelope = settings.providers[provider].apiKeyEncrypted;
-    if (envelope) keys.set(provider, decryptString(envelope));
-  }
-  const target = (kind: AiModelKind): AiTarget | null => {
-    const { provider, model } = settings.models[kind];
-    const apiKey = keys.get(provider);
-    return model && apiKey
-      ? {
-          provider,
-          baseUrl: settings.providers[provider].baseUrl,
-          apiKey,
-          model,
-          trust,
-        }
-      : null;
-  };
-  const [text, vision] = await Promise.all(
-    (["text", "vision"] as const).map((kind) =>
-      allowedTarget(target(kind), freeOnly),
-    ),
-  );
-  return { text, vision };
-}
-
-/**
- * Server-only: a text model the user picked in the assistant, on one of
- * the providers they run on (their own, or the server's shared ones). Null
- * when that provider has no key; the model id isn't checked against the
- * provider's list, except on free-only settings, where it must be free.
- */
-export async function getUserTextTarget(
-  userId: string,
-  provider: AiProvider,
-  model: string,
-): Promise<AiTarget | null> {
-  const { settings, fromApp, freeOnly } = await getEffectiveAiSettings(userId);
-  const { baseUrl, apiKeyEncrypted } = settings.providers[provider];
-  if (!apiKeyEncrypted) return null;
-  return allowedTarget(
-    {
-      provider,
-      baseUrl,
-      apiKey: decryptString(apiKeyEncrypted),
-      model,
-      trust: trustOf(fromApp.models),
-    },
-    freeOnly,
-  );
 }
 
 /**

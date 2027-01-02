@@ -1,7 +1,7 @@
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
-import type { AiTarget } from "@/lib/ai";
+import type { AiTarget } from "@/lib/ai-target";
 import { outboundFetch } from "@/lib/outbound";
 
 /**

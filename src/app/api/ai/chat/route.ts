@@ -10,9 +10,10 @@ import {
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getUserAiConfig, getUserTextTarget, getUserWebSearch } from "@/lib/ai";
+import { getEffectiveAiSettings, getUserWebSearch } from "@/lib/ai";
 import { languageModel } from "@/lib/ai-model";
-import { AI_PROVIDERS } from "@/lib/ai-settings";
+import { type AiProvider, parseAiProvider } from "@/lib/ai-settings";
+import { chatChoice, resolveTarget } from "@/lib/ai-target";
 import { askTools } from "@/lib/assistant-ask-tool";
 import { backupTools } from "@/lib/assistant-backup-tools";
 import { categoryTools } from "@/lib/assistant-category-tools";
@@ -65,7 +66,9 @@ const bodySchema = z.object({
   /** A model picked in the panel; none uses the text model from settings. */
   model: z
     .object({
-      provider: z.enum(AI_PROVIDERS),
+      provider: z.custom<AiProvider>(
+        (value) => parseAiProvider(value) !== null,
+      ),
       model: z.string().trim().min(1).max(200),
     })
     .nullable()
@@ -100,14 +103,16 @@ export async function POST(request: Request) {
   if (!messages.success) return error("Bad request", 400);
 
   const picked = body.data.model;
-  const target = picked
-    ? await getUserTextTarget(session.user.id, picked.provider, picked.model)
-    : (await getUserAiConfig(session.user.id)).text;
+  const resolved = await getEffectiveAiSettings(session.user.id);
+  const choice = chatChoice(resolved, messages.data, picked);
+  const target = await resolveTarget(resolved, choice);
   if (!target) {
     return error(
-      picked
-        ? "That model isn't available any more. Pick another model, or check AI settings."
-        : "Pick a text model in AI settings to use the assistant.",
+      choice === resolved.settings.models.vision
+        ? "Check the vision model and its API key in AI settings."
+        : picked
+          ? "That model isn't available any more. Pick another model, or check AI settings."
+          : "Check the text model and its API key in AI settings.",
       409,
     );
   }

@@ -1,9 +1,14 @@
 "use server";
 
 import { z } from "zod";
-import { getEffectiveAiSettings, getUserAiConfig, trustOf } from "@/lib/ai";
+import { getEffectiveAiSettings } from "@/lib/ai";
 import { AiModelsError, listProviderModels } from "@/lib/ai-models";
-import { AI_PROVIDERS, type AiProvider } from "@/lib/ai-settings";
+import {
+  type AiProvider,
+  assistantProviders,
+  defaultChatModel,
+} from "@/lib/ai-settings";
+import { trustOf } from "@/lib/ai-target";
 import {
   type ChatSummary,
   deleteChat,
@@ -59,68 +64,65 @@ export async function deleteAssistantChat(id: string): Promise<boolean> {
   return true;
 }
 
-export type AssistantModels = {
-  /** The text model from settings, used when nothing is picked. */
+export type AssistantListings = {
   fallback: { provider: AiProvider; model: string } | null;
   providers: {
     provider: AiProvider;
-    models: { id: string; name: string | null }[];
-    error?: string;
+    label: string;
+    listing: Promise<{
+      models: { id: string; name: string | null }[];
+      error?: string;
+    }>;
   }[];
 };
 
-/**
- * Text models the assistant can switch to: each provider with a key, its
- * models that write text (and can call tools, where the provider says). On
- * the server's free-only settings, only OpenRouter's free models.
- */
-export async function listAssistantModels(): Promise<AssistantModels> {
+/** Stream each listing separately so a slow connection can't hold up the picker. */
+export async function listAssistantModels(
+  hasImages = false,
+): Promise<AssistantListings> {
   const user = await owner();
   if (!user) return { fallback: null, providers: [] };
-  const [{ settings, fromApp, freeOnly }, config] = await Promise.all([
-    getEffectiveAiSettings(user.id),
-    getUserAiConfig(user.id),
-  ]);
-  const providers = await Promise.all(
-    AI_PROVIDERS.filter(
-      (provider) =>
-        settings.providers[provider].apiKeyEncrypted &&
-        (!freeOnly || provider === "openrouter"),
-    ).map(async (provider) => {
-      const { baseUrl, apiKeyEncrypted } = settings.providers[provider];
-      try {
-        const models = await listProviderModels(
-          provider,
-          baseUrl,
-          apiKeyEncrypted ? decryptString(apiKeyEncrypted) : null,
-          trustOf(fromApp.models),
-        );
-        return {
-          provider,
-          models: models
-            .filter(
-              (m) =>
-                m.kinds.includes("text") &&
-                m.tools !== false &&
-                (!freeOnly || m.free),
-            )
-            .map(({ id, name }) => ({ id, name })),
-        };
-      } catch (error) {
-        return {
-          provider,
-          models: [],
-          error:
-            error instanceof AiModelsError
-              ? error.message
-              : "Couldn't load models.",
-        };
-      }
-    }),
-  );
-  const text = config.text;
+  const resolved = await getEffectiveAiSettings(user.id);
+  const { settings, fromApp, freeOnly } = resolved;
+  async function load(provider: AiProvider) {
+    const { baseUrl, apiKeyEncrypted } = settings.providers[provider];
+    try {
+      const models = await listProviderModels(
+        provider,
+        baseUrl,
+        apiKeyEncrypted ? decryptString(apiKeyEncrypted) : null,
+        trustOf(fromApp.models),
+      );
+      return {
+        models: models
+          .filter(
+            (m) =>
+              m.kinds.includes("text") &&
+              m.tools !== false &&
+              (!freeOnly || m.free),
+          )
+          .map(({ id, name }) => ({ id, name })),
+      };
+    } catch (error) {
+      return {
+        models: [],
+        error:
+          error instanceof AiModelsError
+            ? error.message
+            : "Couldn't load models.",
+      };
+    }
+  }
+  const providers = assistantProviders(resolved).map((connection) => ({
+    ...connection,
+    listing: load(connection.provider),
+  }));
+  const choice = defaultChatModel(settings.models, hasImages === true);
   return {
-    fallback: text ? { provider: text.provider, model: text.model } : null,
+    fallback:
+      choice.model && providers.some((p) => p.provider === choice.provider)
+        ? { provider: choice.provider, model: choice.model }
+        : null,
     providers,
   };
 }

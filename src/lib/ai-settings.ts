@@ -1,12 +1,9 @@
+import type { UIMessage } from "ai";
+
 /**
- * Each user's own AI setup. Two providers: `openrouter`, any endpoint that
- * speaks the OpenAI API (OpenRouter by default), and `anthropic`, Claude
- * through Anthropic's own API. Each holds only its endpoint and key. Every
- * job (text, vision) then names its own provider and model, so
- * text can run on OpenRouter while vision runs on Claude. Pure: the stored
- * jsonb goes through `parseAiSettings`, so a missing row or a hand-edited
- * value reads as something valid. Unused legacy keys (embeddings, autocomplete, editor features) are ignored.
- *
+ * Each job selects a provider and model. Existing OpenRouter connections
+ * keep their saved endpoint. Additional compatible connections have stable
+ * IDs so renaming one never moves a model or key to a different provider.
  * API keys are stored only as secretbox envelopes (`lib/secretbox`) and never
  * leave the server. Pages get `AiSettingsView`, which says whether a key is
  * set and shows its last four characters, nothing more.
@@ -15,23 +12,39 @@
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 export const ANTHROPIC_BASE_URL = "https://api.anthropic.com";
 
-export const AI_PROVIDERS = ["openrouter", "anthropic"] as const;
-export type AiProvider = (typeof AI_PROVIDERS)[number];
+export const OPENAI_BASE_URL = "https://api.openai.com/v1";
+export const MAX_CUSTOM_PROVIDERS = 8;
+export const AI_PROVIDERS = ["openai", "anthropic", "openrouter"] as const;
+export type CustomProvider = `custom-${string}`;
+export type AiProvider = (typeof AI_PROVIDERS)[number] | CustomProvider;
+export const PROVIDER_LABELS = {
+  openai: "OpenAI",
+  anthropic: "Claude",
+  openrouter: "OpenRouter",
+};
+
+export function isCustomProvider(value: unknown): value is CustomProvider {
+  return (
+    typeof value === "string" &&
+    /^custom-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value)
+  );
+}
+
+export function providerIds(providers: object): AiProvider[] {
+  return [...AI_PROVIDERS, ...Object.keys(providers).filter(isCustomProvider)];
+}
+
+export function providerLabel(provider: AiProvider, name?: string) {
+  return isCustomProvider(provider)
+    ? name?.trim() || "Custom provider"
+    : PROVIDER_LABELS[provider];
+}
 
 export const AI_MODEL_KINDS = ["text", "vision"] as const;
 export type AiModelKind = (typeof AI_MODEL_KINDS)[number];
 
-/** Which jobs each provider can serve. */
-export const AI_PROVIDER_KINDS: Record<AiProvider, readonly AiModelKind[]> = {
-  openrouter: AI_MODEL_KINDS,
-  anthropic: AI_MODEL_KINDS,
-};
-
-export function providerServes(provider: AiProvider, kind: AiModelKind) {
-  return AI_PROVIDER_KINDS[provider].includes(kind);
-}
-
 export type AiProviderSettings = {
+  name?: string;
   /** API root, without a trailing slash, e.g. `.../api/v1`. */
   baseUrl: string;
   /** secretbox envelope of the API key, or null when none is set. */
@@ -42,6 +55,22 @@ export type AiProviderSettings = {
 
 /** One job's model and the provider that serves it. */
 export type AiModelChoice = { provider: AiProvider; model: string | null };
+
+/** Every turn replays the full history, including image attachments. */
+export function chatHasImages(messages: UIMessage[]) {
+  return messages.some((message) =>
+    message.parts.some(
+      (part) => part.type === "file" && part.mediaType.startsWith("image/"),
+    ),
+  );
+}
+
+export function defaultChatModel(
+  models: AiSettings["models"],
+  hasImages: boolean,
+) {
+  return hasImages && models.vision.model ? models.vision : models.text;
+}
 
 export const WEB_SEARCH_AUTHS = ["none", "bearer", "oauth"] as const;
 /**
@@ -104,6 +133,11 @@ export type AiSettingsView = {
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
   providers: {
+    openai: {
+      baseUrl: OPENAI_BASE_URL,
+      apiKeyEncrypted: null,
+      apiKeyHint: null,
+    },
     openrouter: {
       baseUrl: OPENROUTER_BASE_URL,
       apiKeyEncrypted: null,
@@ -169,28 +203,36 @@ function parseProviderSettings(
   const raw = (value ?? {}) as Partial<
     Record<keyof AiProviderSettings, unknown>
   >;
-  const fallback = DEFAULT_AI_SETTINGS.providers[provider];
   return {
-    // Claude is always Anthropic's own endpoint: the key is never sent
-    // anywhere else.
+    ...(isCustomProvider(provider)
+      ? { name: optionalString(raw.name, 50) ?? "Custom provider" }
+      : {}),
     baseUrl:
       provider === "anthropic"
-        ? fallback.baseUrl
-        : (normalizeBaseUrl(raw.baseUrl) ?? fallback.baseUrl),
+        ? ANTHROPIC_BASE_URL
+        : provider === "openai"
+          ? OPENAI_BASE_URL
+          : (normalizeBaseUrl(raw.baseUrl) ??
+            (provider === "openrouter" ? OPENROUTER_BASE_URL : "")),
     apiKeyEncrypted: optionalString(raw.apiKeyEncrypted, 4096),
     apiKeyHint: optionalString(raw.apiKeyHint, 8),
   };
 }
 
 export function parseAiProvider(value: unknown): AiProvider | null {
+  if (isCustomProvider(value)) return value;
   return AI_PROVIDERS.find((p) => p === value) ?? null;
 }
 
 /** An unknown provider, or one that can't serve the job, drops the choice. */
-function parseChoice(value: unknown, kind: AiModelKind): AiModelChoice {
+function parseChoice(
+  value: unknown,
+  kind: AiModelKind,
+  providers: AiSettings["providers"],
+): AiModelChoice {
   const raw = (value ?? {}) as { provider?: unknown; model?: unknown };
   const provider = parseAiProvider(raw.provider);
-  return provider && providerServes(provider, kind)
+  return provider && providers[provider]
     ? { provider, model: optionalString(raw.model) }
     : DEFAULT_AI_SETTINGS.models[kind];
 }
@@ -254,14 +296,16 @@ export function parseAiSettings(value: unknown): AiSettings {
   const raw = (value ?? {}) as Record<string, unknown>;
   const providers = (raw.providers ?? {}) as Record<string, unknown>;
   const models = (raw.models ?? {}) as Record<string, unknown>;
+  const parsed = {} as AiSettings["providers"];
+  for (const id of providerIds(providers)) {
+    const settings = parseProviderSettings(providers[id], id);
+    if (settings.baseUrl) parsed[id] = settings;
+  }
   return {
-    providers: {
-      openrouter: parseProviderSettings(providers.openrouter, "openrouter"),
-      anthropic: parseProviderSettings(providers.anthropic, "anthropic"),
-    },
+    providers: parsed,
     models: {
-      text: parseChoice(models.text, "text"),
-      vision: parseChoice(models.vision, "vision"),
+      text: parseChoice(models.text, "text", parsed),
+      vision: parseChoice(models.vision, "vision", parsed),
     },
     webSearch: parseWebSearchSettings(raw.webSearch),
     freeModelsOnly: raw.freeModelsOnly === true,
@@ -271,9 +315,11 @@ export function parseAiSettings(value: unknown): AiSettings {
 /** Whose AI settings a form edits: the signed-in user's, or the server's. */
 export type AiSettingsScope = "user" | "app";
 
-/** Models are someone's own once they have a key for either provider. */
+/** Models are someone's own once they have a key for any provider. */
 export function hasOwnModels(settings: AiSettings): boolean {
-  return AI_PROVIDERS.some((p) => settings.providers[p].apiKeyEncrypted);
+  return providerIds(settings.providers).some(
+    (p) => settings.providers[p].apiKeyEncrypted,
+  );
 }
 
 /** Web search is someone's own once they have entered an instance. */
@@ -288,6 +334,20 @@ export type ResolvedAiSettings = {
   /** Only free OpenRouter models may run: the server's models, limited. */
   freeOnly: boolean;
 };
+
+/** Connections available in the assistant's model picker. */
+export function assistantProviders({ settings, freeOnly }: ResolvedAiSettings) {
+  return providerIds(settings.providers)
+    .filter(
+      (id) =>
+        settings.providers[id].apiKeyEncrypted &&
+        (!freeOnly || id === "openrouter"),
+    )
+    .map((provider) => ({
+      provider,
+      label: providerLabel(provider, settings.providers[provider].name),
+    }));
+}
 
 /**
  * What a user's AI runs on: their own settings, part by part, and for any
@@ -331,12 +391,13 @@ function toWebSearchView(settings: WebSearchSettings): WebSearchSettingsView {
 }
 
 export function toAiSettingsView(settings: AiSettings): AiSettingsView {
+  const providers = {} as AiSettingsView["providers"];
+  for (const id of providerIds(settings.providers)) {
+    providers[id] = toProviderView(settings.providers[id]);
+  }
   return {
     webSearch: toWebSearchView(settings.webSearch),
-    providers: {
-      openrouter: toProviderView(settings.providers.openrouter),
-      anthropic: toProviderView(settings.providers.anthropic),
-    },
+    providers,
     models: settings.models,
     freeModelsOnly: settings.freeModelsOnly,
   };
@@ -368,6 +429,12 @@ type RawModel = {
     input_modalities?: unknown;
     output_modalities?: unknown;
   };
+  input_modalities?: unknown;
+  output_modalities?: unknown;
+  capabilities?: {
+    image_input?: { supported?: unknown };
+    tools?: { supported?: unknown };
+  };
   supported_parameters?: unknown;
   pricing?: Record<string, unknown> | null;
 };
@@ -395,44 +462,122 @@ function stringList(value: unknown): string[] | null {
     : null;
 }
 
-/**
- * Sorts a `/models` listing into the text and vision pickers. OpenRouter
- * describes each model's modalities, so those decide; a plain OpenAI-compatible
- * server lists bare ids, so the name is the only hint: anything with "embed" in
- * it is left out and everything else is offered for both text and vision.
- */
-export function classifyModel(raw: RawModel): AiModelOption | null {
+// OpenAI's bare IDs have no capability flags. Only infer image support
+// for known families, while keeping unfamiliar IDs available for text.
+const openAiVision = new Set([
+  "gpt-4o",
+  "gpt-4o-mini",
+  "chatgpt-4o-latest",
+  "gpt-4-turbo",
+  "gpt-4.1",
+  "gpt-4.1-mini",
+  "gpt-4.1-nano",
+  "gpt-5",
+  "gpt-5-mini",
+  "gpt-5-nano",
+  "gpt-5.1",
+  "gpt-5.2",
+  "gpt-5.4",
+  "o1",
+  "o3",
+  "o4-mini",
+]);
+const otherOpenAiEndpoints = [
+  "whisper",
+  "tts",
+  "dall-e",
+  "sora",
+  "babbage",
+  "davinci",
+  "omni-moderation",
+  "text-moderation",
+  "computer-use",
+  "codex",
+  "gpt-image",
+  "chatgpt-image",
+  "gpt-audio",
+  "gpt-realtime",
+  "gpt-4o-audio",
+  "gpt-4o-mini-audio",
+  "gpt-4o-realtime",
+  "gpt-4o-mini-realtime",
+  "gpt-4o-transcribe",
+  "gpt-4o-mini-transcribe",
+  "gpt-4o-mini-tts",
+  "gpt-4o-search",
+  "gpt-4o-mini-search",
+  "gpt-3.5-turbo-instruct",
+  "o3-deep-research",
+  "o4-mini-deep-research",
+  "o1-pro",
+  "o3-pro",
+  "gpt-5-pro",
+  "gpt-5.2-pro",
+  "gpt-5.4-pro",
+  "gpt-5-search-api",
+  "gpt-5-codex",
+  "gpt-5.1-codex",
+  "gpt-5.2-codex",
+  "gpt-5.3-codex",
+];
+
+function openAiFamily(id: string) {
+  const base = id.startsWith("ft:") ? id.split(":")[1] : id;
+  return base.replace(/-\d{4}-\d{2}-\d{2}$/, "");
+}
+
+/** Prefer the endpoint's metadata over any provider-specific defaults. */
+export function classifyModel(
+  raw: RawModel,
+  provider?: AiProvider,
+): AiModelOption | null {
   const id = normalizeModelId(raw.id);
   if (!id) return null;
   const name = optionalString(raw.name, 300);
-  const input = stringList(raw.architecture?.input_modalities);
-  const output = stringList(raw.architecture?.output_modalities);
+  const input = stringList(
+    raw.architecture?.input_modalities ?? raw.input_modalities,
+  );
+  const output = stringList(
+    raw.architecture?.output_modalities ?? raw.output_modalities,
+  );
   const parameters = stringList(raw.supported_parameters);
-  const extra = {
-    ...(parameters ? { tools: parameters.includes("tools") } : {}),
+  const family = provider === "openai" ? openAiFamily(id) : null;
+  if (output ? !output.includes("text") : /embed/i.test(id)) return null;
+  if (
+    !output &&
+    family &&
+    otherOpenAiEndpoints.some(
+      (prefix) => family === prefix || family.startsWith(`${prefix}-`),
+    )
+  )
+    return null;
+  const image = raw.capabilities?.image_input?.supported;
+  const vision = input
+    ? input.includes("image")
+    : typeof image === "boolean"
+      ? image
+      : family !== null && openAiVision.has(family);
+  const tools = parameters
+    ? parameters.includes("tools")
+    : raw.capabilities?.tools?.supported;
+  return {
+    id,
+    name,
+    kinds: vision ? ["text", "vision"] : ["text"],
+    ...(typeof tools === "boolean" ? { tools } : {}),
     ...(isFreeModelId(id) || isFreePricing(raw.pricing) ? { free: true } : {}),
   };
-
-  if (input && output) {
-    const kinds: AiModelKind[] = [];
-    if (output.includes("text")) {
-      kinds.push("text");
-      if (input.includes("image")) kinds.push("vision");
-    }
-    return kinds.length ? { id, name, kinds, ...extra } : null;
-  }
-
-  return /embed/i.test(id)
-    ? null
-    : { id, name, kinds: ["text", "vision"], ...extra };
 }
 
 /** Classified, de-duplicated and sorted by id. */
-export function classifyModels(raws: unknown[]): AiModelOption[] {
+export function classifyModels(
+  raws: unknown[],
+  provider?: AiProvider,
+): AiModelOption[] {
   const byId = new Map<string, AiModelOption>();
   for (const raw of raws) {
     if (!raw || typeof raw !== "object") continue;
-    const option = classifyModel(raw as RawModel);
+    const option = classifyModel(raw as RawModel, provider);
     if (!option) continue;
     const existing = byId.get(option.id);
     byId.set(

@@ -450,6 +450,16 @@ Navigation items, labels, icons and hues are defined once in
 
 ## Patterns
 
+- **AI connections.** Settings › AI and Admin › Server AI share a single-column
+  grid of provider cards that expands to two columns at `md`. OpenAI and Claude
+  have fixed endpoints. OpenRouter keeps its editable base URL. “Add
+  OpenAI-compatible provider” adds a named card with its own API root, key
+  and model list. The text and vision selectors and the assistant model picker
+  use the same provider names. Each group in the picker loads independently.
+  The default row shows the vision model for chats with images when configured.
+  The Add button shows the limit at eight custom connections. Removing a card
+  takes effect on save.
+
 - **Lists:** rows sit in an inset grouped container (`rounded-3xl bg-muted`,
   `divide-foreground/7` between rows), with section headings outside it in
   `text-xl font-extrabold`.

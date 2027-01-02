@@ -6,47 +6,35 @@ import {
   getUserAiSettings,
   setAppAiSettings,
   setUserAiSettings,
-  trustOf,
   webSearchTarget,
 } from "@/lib/ai";
+import { AiModelsError, listProviderModels } from "@/lib/ai-models";
 import {
-  AiModelsError,
-  isFreeModel,
-  listProviderModels,
-} from "@/lib/ai-models";
-import {
-  AI_MODEL_KINDS,
-  AI_PROVIDERS,
-  type AiModelChoice,
-  type AiModelKind,
   type AiModelOption,
-  type AiProvider,
-  type AiProviderSettings,
   type AiSettings,
   type AiSettingsScope,
-  apiKeyHint,
   normalizeBaseUrl,
   normalizeModelId,
   normalizeProjectId,
   normalizeSearxngUrl,
   parseAiProvider,
   parseWebSearchAuth,
-  providerServes,
   type WebSearchSettings,
 } from "@/lib/ai-settings";
 import {
-  decryptString,
-  encryptString,
-  secretboxConfigured,
-} from "@/lib/secretbox";
+  emptyProvider,
+  readModelSettings,
+  resolveApiKey,
+  resolveBaseUrl,
+} from "@/lib/ai-settings-form";
+import { trustOf } from "@/lib/ai-target";
+import { encryptString, secretboxConfigured } from "@/lib/secretbox";
 import { getCurrentSession, requireAdmin } from "@/lib/session";
 import { searchWeb, WebSearchError } from "@/lib/web-search";
 
 type ActionResult<T = undefined> =
   | ({ ok: true } & (T extends undefined ? object : { data: T }))
   | { ok: false; error: string };
-
-const API_KEY_MAX = 1024;
 
 /** Where one scope's settings are read from and saved to. */
 type SettingsStore = {
@@ -86,42 +74,6 @@ function revalidateAiPages() {
   revalidatePath("/app/admin/ai");
 }
 
-/**
- * The endpoint a provider talks to: whatever the user typed for an
- * OpenAI-compatible one, always Anthropic's own for Claude.
- */
-function resolveBaseUrl(
-  provider: AiProvider,
-  typed: unknown,
-  stored: AiProviderSettings,
-): string | null {
-  return provider === "anthropic" ? stored.baseUrl : normalizeBaseUrl(typed);
-}
-
-/**
- * The key to talk to `baseUrl` with: the one typed, else the stored one —
- * but only while the endpoint is unchanged. A stored key is never sent to a
- * URL it wasn't saved for, so changing the base URL means typing the key
- * again.
- */
-function resolveApiKey(
-  typed: string,
-  baseUrl: string,
-  stored: AiProviderSettings,
-): { apiKey: string | null } | { error: string } {
-  if (typed) {
-    if (typed.length > API_KEY_MAX || /\s/.test(typed)) {
-      return { error: "That API key doesn't look right." };
-    }
-    return { apiKey: typed };
-  }
-  if (!stored.apiKeyEncrypted) return { apiKey: null };
-  if (stored.baseUrl !== baseUrl) {
-    return { error: "Enter the API key again for the new base URL." };
-  }
-  return { apiKey: decryptString(stored.apiKeyEncrypted) };
-}
-
 /** The provider's models for the pickers, without saving anything. */
 export async function listAiModels(
   scope: AiSettingsScope,
@@ -129,6 +81,7 @@ export async function listAiModels(
     provider: string;
     baseUrl: string;
     apiKey: string;
+    refresh?: boolean;
   },
 ): Promise<ActionResult<{ models: AiModelOption[] }>> {
   const store = await settingsStore(scope);
@@ -136,7 +89,7 @@ export async function listAiModels(
 
   const provider = parseAiProvider(input.provider);
   if (!provider) return { ok: false, error: "Pick a provider." };
-  const stored = (await store.load()).providers[provider];
+  const stored = (await store.load()).providers[provider] ?? emptyProvider;
   const baseUrl = resolveBaseUrl(provider, input.baseUrl, stored);
   if (!baseUrl) return { ok: false, error: "Enter an http(s) base URL." };
   const key = resolveApiKey(String(input.apiKey ?? "").trim(), baseUrl, stored);
@@ -148,6 +101,7 @@ export async function listAiModels(
       baseUrl,
       key.apiKey,
       trustOf(scope === "app"),
+      input.refresh === true,
     );
     return { ok: true, data: { models } };
   } catch (error) {
@@ -161,52 +115,8 @@ export async function listAiModels(
   }
 }
 
-const PROVIDER_LABELS: Record<AiProvider, string> = {
-  openrouter: "OpenRouter",
-  anthropic: "Claude",
-};
-const KIND_LABELS: Record<AiModelKind, string> = {
-  text: "Text",
-  vision: "Vision",
-};
-
-/** One provider's endpoint and key, from fields prefixed with its name. */
-function readProvider(
-  formData: FormData,
-  provider: AiProvider,
-  stored: AiProviderSettings,
-): { settings: AiProviderSettings } | { error: string } {
-  const label = PROVIDER_LABELS[provider];
-  const baseUrl = resolveBaseUrl(
-    provider,
-    formData.get(`${provider}.baseUrl`),
-    stored,
-  );
-  if (!baseUrl) return { error: `Enter an http(s) base URL for ${label}.` };
-
-  const typedKey = String(formData.get(`${provider}.apiKey`) ?? "").trim();
-  if (formData.get(`${provider}.clearApiKey`) === "1") {
-    return { settings: { baseUrl, apiKeyEncrypted: null, apiKeyHint: null } };
-  }
-  if (typedKey) {
-    const key = resolveApiKey(typedKey, baseUrl, stored);
-    if ("error" in key) return { error: key.error };
-    return {
-      settings: {
-        baseUrl,
-        apiKeyEncrypted: encryptString(typedKey),
-        apiKeyHint: apiKeyHint(typedKey),
-      },
-    };
-  }
-  if (stored.apiKeyEncrypted && stored.baseUrl !== baseUrl) {
-    return { error: `Enter the ${label} API key again for the new base URL.` };
-  }
-  return { settings: { ...stored, baseUrl } };
-}
-
 /**
- * Both providers' endpoints and encrypted keys, for each job the provider
+ * All providers' endpoints and encrypted keys, for each job the provider
  * and model that serve it.
  */
 export async function saveAiSettings(
@@ -217,61 +127,9 @@ export async function saveAiSettings(
   if ("error" in store) return { ok: false, error: store.error };
 
   const stored = await store.load();
-  const providers = {} as Record<AiProvider, AiProviderSettings>;
-  for (const provider of AI_PROVIDERS) {
-    const read = readProvider(formData, provider, stored.providers[provider]);
-    if ("error" in read) return { ok: false, error: read.error };
-    providers[provider] = read.settings;
-  }
-
-  const models = {} as Record<AiModelKind, AiModelChoice>;
-  for (const kind of AI_MODEL_KINDS) {
-    const provider = parseAiProvider(formData.get(`${kind}.provider`));
-    if (!provider || !providerServes(provider, kind)) {
-      return {
-        ok: false,
-        error: `Pick a provider that offers ${KIND_LABELS[kind].toLowerCase()} models.`,
-      };
-    }
-    const model = normalizeModelId(formData.get(`${kind}.model`));
-    if (model && !providers[provider].apiKeyEncrypted) {
-      return {
-        ok: false,
-        error: `${KIND_LABELS[kind]} uses ${PROVIDER_LABELS[provider]}, which has no API key. Add one, or pick the other provider.`,
-      };
-    }
-    models[kind] = { provider, model };
-  }
-
-  // Only the server's settings can be limited: it's their keys being spent.
-  const freeModelsOnly =
-    scope === "app"
-      ? formData.get("freeModelsOnly") === "1"
-      : stored.freeModelsOnly;
-  if (freeModelsOnly) {
-    const { baseUrl, apiKeyEncrypted } = providers.openrouter;
-    const apiKey = apiKeyEncrypted ? decryptString(apiKeyEncrypted) : null;
-    for (const kind of AI_MODEL_KINDS) {
-      const { provider, model } = models[kind];
-      if (!model) continue;
-      if (
-        provider !== "openrouter" ||
-        !(await isFreeModel(baseUrl, apiKey, model, trustOf(scope === "app")))
-      ) {
-        return {
-          ok: false,
-          error: `${KIND_LABELS[kind]} uses ${model}, which isn't a free OpenRouter model. Pick a free one, or allow paid models.`,
-        };
-      }
-    }
-  }
-
-  await store.save({
-    ...stored,
-    providers,
-    models,
-    freeModelsOnly,
-  });
+  const result = await readModelSettings(stored, scope, formData);
+  if (!result.ok) return result;
+  await store.save(result.settings);
   revalidateAiPages();
   return { ok: true };
 }

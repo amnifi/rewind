@@ -77,6 +77,7 @@ import {
 import { useDateFormat } from "@/components/use-date-format";
 import { useFinePointer } from "@/hooks/use-fine-pointer";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { chatHasImages, providerLabel } from "@/lib/ai-settings";
 import {
   AGENT_TOKEN,
   hasToken,
@@ -108,7 +109,6 @@ import {
   MentionPicker,
   type MentionPickId,
   ModelPicker,
-  PROVIDER_LABELS,
   type SelectionItem,
   SelectionList,
   shortModel,
@@ -725,7 +725,7 @@ function Composer({
   images: DraftImage[];
   setImages: React.Dispatch<React.SetStateAction<DraftImage[]>>;
 }) {
-  const { webSearch, model, setModel } = useAssistant();
+  const { chat, webSearch, model, setModel } = useAssistant();
   const finePointer = useFinePointer();
   const [hint, setHint] = useState<"uploading" | "blocked" | null>(null);
   const dateFormat = useDateFormat();
@@ -911,7 +911,12 @@ function Composer({
           onClose={closePicker}
         />
       ) : picker?.kind === "model" ? (
-        <ModelPicker value={model} onPick={setModel} onClose={closePicker} />
+        <ModelPicker
+          hasImages={ready || chatHasImages(chat.messages)}
+          value={model}
+          onPick={setModel}
+          onClose={closePicker}
+        />
       ) : null}
       <form
         onSubmit={(event) => {
@@ -1096,7 +1101,7 @@ function Composer({
                 aria-expanded={picker?.kind === "model"}
                 title={
                   model
-                    ? `${PROVIDER_LABELS[model.provider]} · ${model.model}`
+                    ? `${providerLabel(model.provider, model.label)} · ${model.model}`
                     : "Model from AI settings"
                 }
                 onClick={() => (picker ? closePicker() : openPicker("model"))}

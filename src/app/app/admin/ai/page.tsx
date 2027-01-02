@@ -88,7 +88,9 @@ function AdminAiSkeleton() {
         <div className="grid gap-3 md:grid-cols-2">
           <Skeleton className="h-72 rounded-3xl" />
           <Skeleton className="h-72 rounded-3xl" />
+          <Skeleton className="h-96 rounded-3xl" />
         </div>
+        <Skeleton className="h-10 w-full sm:w-64" />
       </div>
       <div className="flex flex-col gap-2">
         <Skeleton className="mx-4 h-3.5 w-28" />
